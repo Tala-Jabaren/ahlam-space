@@ -11,9 +11,8 @@ import ServicesSection from '@/components/home/services-section'
 import ReviewsSection from '@/components/home/reviews-section'
 import type { ReviewRow } from '@/lib/reviews'
 import WeeklySessionsSection, { type UpcomingSession } from '@/components/home/weekly-sessions-section'
-import { getPublishedTripPhotos } from '@/lib/trips'
+import { loadSiteImages } from '@/lib/site-images'
 import { siteStats } from '@/content/site-stats'
-import { homeGalleryPhotos } from '@/content/home-gallery'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale()
@@ -75,7 +74,7 @@ export default async function HomePage({
     },
     { data: sessions, error: sessionsError },
     { data: reviewRows, error: reviewsError },
-    { photos: visibleTripPhotos, error: tripPhotosError },
+    { data: homePhotos, error: homePhotosError },
   ] = await Promise.all([
     supabase.auth.getUser(),
     supabase
@@ -87,7 +86,7 @@ export default async function HomePage({
       .order('start_time', { ascending: true })
       .returns<UpcomingSession[]>(),
     reviewsQuery.returns<ReviewRow[]>(),
-    getPublishedTripPhotos(supabase),
+    loadSiteImages(supabase, ['home_gallery']),
   ])
 
   if (sessionsError) {
@@ -96,24 +95,15 @@ export default async function HomePage({
   if (reviewsError) {
     console.error('Failed to load home page reviews:', reviewsError.message)
   }
-  if (tripPhotosError) {
-    console.error('Failed to load trip photos.')
+  if (homePhotosError) {
+    console.error('Failed to load homepage gallery images.')
   }
   const visibleReviews = reviewRows ?? []
   const upcomingSessions = (sessions ?? []).filter(isUpcoming).slice(0, 3)
   const hrefs = serviceHrefs(Boolean(user))
   const services = t.home.services.map((service, index) => ({ ...service, href: hrefs[index] }))
 
-  // home-gallery.ts is the curated source; only published photos of
-  // non-draft trips (never anything unapproved) back-fill it when it's
-  // empty. ArcGallerySection itself hides the photo arc below 3 photos.
-  const galleryPhotos =
-    homeGalleryPhotos.length > 0
-      ? homeGalleryPhotos
-      : visibleTripPhotos.map((photo) => ({
-          src: photo.photo_url,
-          alt: photo.caption ?? t.home.trips.photoAlt,
-        }))
+  const galleryPhotos = (homePhotos ?? []).map(photo => ({ id: photo.id, src: photo.photo_url, alt: photo.caption ?? '' }))
 
   return (
     <div className="overflow-x-clip bg-[#F6F5EE] text-[#34472B]" dir={dir}>

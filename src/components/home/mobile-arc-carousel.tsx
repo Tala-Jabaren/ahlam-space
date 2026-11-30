@@ -58,13 +58,13 @@ export default function MobileArcCarousel({ photos, eyebrow }: { photos: ArcGall
       el.removeEventListener('scroll', onScroll)
       cancelAnimationFrame(raf)
     }
-  }, [])
+  }, [photos])
 
   return (
     <ul ref={scrollerRef} className="arc-carousel" role="list" aria-label={eyebrow} data-reduced-motion={reducedMotion || undefined}>
       {photos.map((photo, index) => (
         <li
-          key={photo.src}
+          key={photo.id}
           data-carousel-card
           className="arc-carousel-card"
           style={{ '--tilt': index % 2 === 0 ? '-3.5deg' : '3.5deg' } as React.CSSProperties}

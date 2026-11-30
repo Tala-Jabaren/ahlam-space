@@ -10,7 +10,7 @@ export const adminNavGroups = [
 ] as const
 
 export type AdminNavGroup = (typeof adminNavGroups)[number]['id']
-export type AdminNavIcon = 'home' | 'calendar' | 'flower' | 'book' | 'compass' | 'shop' | 'package' | 'wallet' | 'users' | 'reviews' | 'shield'
+export type AdminNavIcon = 'home' | 'images' | 'calendar' | 'flower' | 'book' | 'compass' | 'shop' | 'package' | 'wallet' | 'users' | 'reviews' | 'shield'
 export type AdminNavItem = {
   label: Record<Locale, string>
   href: string
@@ -23,6 +23,7 @@ export type AdminNavItem = {
 
 export const adminNavItems: readonly AdminNavItem[] = [
   { href: '/admin', label: { ar: 'الرئيسية', en: 'Home' }, icon: 'home', group: 'overview', mobilePrimary: true },
+  { href: '/admin/site-images', label: { ar: 'صور الموقع', en: 'Site photos' }, icon: 'images', group: 'overview' },
   { href: '/admin/administrators', label: { ar: 'إدارة المدراء', en: 'Manage admins' }, icon: 'shield', group: 'overview', primaryAdminOnly: true },
   { href: '/admin/classes', label: { ar: 'الحصص', en: 'Classes' }, icon: 'calendar', group: 'programs', mobilePrimary: true, notificationKind: 'booking' },
   { href: '/admin/requests', label: { ar: 'الجلسات الفردية', en: 'Private sessions' }, icon: 'flower', group: 'programs', notificationKind: 'session_request' },

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import NotificationBadge from '@/components/admin/notifications/notification-badge'
 import type { AdminNotificationCounts } from '@/lib/admin-notification-links'
 import { usePathname } from 'next/navigation'
-import { ArrowUpRight, BookOpen, CalendarDays, Compass, Flower2, House, LogOut, MoreHorizontal, MessageSquare, Package, ShieldCheck, ShoppingBag, Users, WalletCards, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, BookOpen, CalendarDays, Compass, Flower2, House, Images, LogOut, MoreHorizontal, MessageSquare, Package, ShieldCheck, ShoppingBag, Users, WalletCards, X, type LucideIcon } from 'lucide-react'
 import { adminNavGroups, adminNavItems, type AdminNavIcon, type AdminNavItem } from '@/app/(admin)/admin/admin-nav'
 import LogoutButton from '@/app/(member)/dashboard/logout-button'
 import { dirFor, type Locale } from '@/i18n/config'
@@ -17,7 +17,7 @@ import styles from './admin-sidebar.module.css'
 const drawerId = 'admin-sidebar-drawer'
 const titleId = 'admin-sidebar-drawer-title'
 const icons: Record<AdminNavIcon, LucideIcon> = {
-  home: House, calendar: CalendarDays, flower: Flower2, book: BookOpen,
+  home: House, images: Images, calendar: CalendarDays, flower: Flower2, book: BookOpen,
   compass: Compass, shop: ShoppingBag, package: Package, wallet: WalletCards,
   users: Users, reviews: MessageSquare, shield: ShieldCheck,
 }

@@ -10,6 +10,7 @@ import { getDictionary } from '@/i18n/dictionaries'
 import { pageMetadata } from '@/lib/seo'
 import { createClient } from '@/lib/supabase/server'
 import { loginHref } from '@/lib/login-redirect'
+import { aboutImageSlots, loadSiteImages } from '@/lib/site-images'
 import styles from './about.module.css'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,7 +25,14 @@ export default async function AboutPage() {
   const { t, dir, locale } = await getT()
   const copy = t.about.editorial
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const [{ data: { user } }, { data: photos }] = await Promise.all([
+    supabase.auth.getUser(),
+    loadSiteImages(supabase, [...aboutImageSlots.map(slot => slot.placement), 'about_gallery']),
+  ])
+  const [portrait, studio, story] = aboutImageSlots.map(slot =>
+    photos?.find(photo => photo.placement === slot.placement)?.photo_url ?? slot.fallback,
+  )
+  const gallery = photos?.filter(photo => photo.placement === 'about_gallery') ?? []
   return <div className={styles.page} dir={dir} lang={locale}>
     <section id="about-hero" aria-labelledby="about-title" className={`${styles.container} ${styles.hero}`}>
       <p className={styles.eyebrow}>{copy.eyebrow}</p>
@@ -35,7 +43,7 @@ export default async function AboutPage() {
         </h1>
         <div className={styles.portraitDrift}>
           <div className={styles.portrait}>
-            <Image src="/images/mainaboutpic.png" alt={t.about.imageAlt} fill priority sizes="(min-width: 1200px) 520px, (min-width: 1024px) 44vw, (min-width: 768px) 480px, (min-width: 400px) 360px, calc(100vw - 40px)" />
+            <Image src={portrait} alt={t.about.imageAlt} fill priority sizes="(min-width: 1200px) 520px, (min-width: 1024px) 44vw, (min-width: 768px) 480px, (min-width: 400px) 360px, calc(100vw - 40px)" />
           </div>
         </div>
       </div>
@@ -72,7 +80,7 @@ export default async function AboutPage() {
       </div>
       <div className={styles.approachPhoto}>
         <div className={`${styles.spacePhoto} ${styles.reveal}`}>
-          <Image src="/images/secondabourpage.png" alt={copy.spaceImageAlt} fill sizes="(min-width: 1200px) 520px, (min-width: 768px) 45vw, calc(100vw - 40px)" />
+          <Image src={studio} alt={copy.spaceImageAlt} fill sizes="(min-width: 1200px) 520px, (min-width: 768px) 45vw, calc(100vw - 40px)" />
         </div>
         <div className={styles.floatingNote}><h3>{copy.spaceTitle}</h3><p>{copy.spaceText}</p></div>
       </div>
@@ -82,7 +90,7 @@ export default async function AboutPage() {
       <div className={styles.storyMarker}>
         <div className={styles.storyImage}>
           <Image
-            src="/images/story-waterfall.png"
+            src={story}
             alt=""
             fill
             sizes="(min-width: 1240px) 420px, (min-width: 768px) 36vw, calc(100vw - 40px)"
@@ -96,6 +104,18 @@ export default async function AboutPage() {
         {[t.about.paragraph, t.about.myStoryParagraph1].map(paragraph => <WordRevealText key={paragraph} text={paragraph} as="p" className={styles.storyParagraph} fullColor="#25311f" dimBackground="#617A55" />)}
       </div>
     </section>
+
+    {gallery.length > 0 && <section aria-labelledby="about-gallery-title" className={`${styles.container} ${styles.section}`}>
+      <h2 id="about-gallery-title" className={styles.heading}>{locale === 'ar' ? 'معرض الصور' : 'Photo gallery'}</h2>
+      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {gallery.map(photo => <figure key={photo.id}>
+          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl">
+            <Image src={photo.photo_url} alt="" fill className="object-cover" sizes="(min-width: 1280px) 370px, (min-width: 1024px) 31vw, (min-width: 640px) 46vw, calc(100vw - 40px)" />
+          </div>
+          {photo.caption && <figcaption className="mt-2 text-sm">{photo.caption}</figcaption>}
+        </figure>)}
+      </div>
+    </section>}
 
     <section id="class-feeling" aria-labelledby="class-title" className={`${styles.container} ${styles.section}`}>
       <h2 id="class-title" className={`${styles.heading} ${styles.reveal}`}>{copy.classHeading}</h2>

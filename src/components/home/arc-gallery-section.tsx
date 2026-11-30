@@ -4,6 +4,7 @@ import MobileArcCarousel from './mobile-arc-carousel'
 import type { SiteStat } from '@/content/site-stats'
 
 export type ArcGalleryPhoto = {
+  id: string
   src: string
   alt: string
 }
@@ -16,9 +17,6 @@ function computeAngles(count: number, spreadDeg: number) {
   return Array.from({ length: count }, (_, i) => -spreadDeg + (2 * spreadDeg * i) / (count - 1))
 }
 
-// Hidden entirely below 3 photos - nothing worth a gallery for once there
-// aren't enough photos for either layout. Stats still render (as a plain
-// centered block) so they're never silently lost.
 export default function ArcGallerySection({
   photos,
   stats,
@@ -28,7 +26,7 @@ export default function ArcGallerySection({
   stats: SiteStat[]
   statsTitle: string
 }) {
-  if (photos.length < 3) {
+  if (!photos.length) {
     return (
       <section className="scroll-reveal px-5 py-12 sm:px-8 lg:px-10" style={{ background: 'linear-gradient(to bottom, var(--blue-mist), #F6F5EE)' }}>
         <StatsSection stats={stats} title={statsTitle} />
@@ -65,7 +63,7 @@ export default function ArcGallerySection({
               const angle = angles[index]
               return (
                 <div
-                  key={photo.src}
+                  key={photo.id}
                   className="arc-photo w-[170px] h-[215px]"
                   style={{ '--angle': `${angle}deg`, zIndex: 100 - Math.round(Math.abs(angle)) } as React.CSSProperties}
                 >
