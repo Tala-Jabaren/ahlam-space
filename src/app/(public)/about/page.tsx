@@ -27,12 +27,11 @@ export default async function AboutPage() {
   const supabase = await createClient()
   const [{ data: { user } }, { data: photos }] = await Promise.all([
     supabase.auth.getUser(),
-    loadSiteImages(supabase, [...aboutImageSlots.map(slot => slot.placement), 'about_gallery']),
+    loadSiteImages(supabase, aboutImageSlots.map(slot => slot.placement)),
   ])
   const [portrait, studio, story] = aboutImageSlots.map(slot =>
     photos?.find(photo => photo.placement === slot.placement)?.photo_url ?? slot.fallback,
   )
-  const gallery = photos?.filter(photo => photo.placement === 'about_gallery') ?? []
   return <div className={styles.page} dir={dir} lang={locale}>
     <section id="about-hero" aria-labelledby="about-title" className={`${styles.container} ${styles.hero}`}>
       <p className={styles.eyebrow}>{copy.eyebrow}</p>
@@ -104,18 +103,6 @@ export default async function AboutPage() {
         {[t.about.paragraph, t.about.myStoryParagraph1].map(paragraph => <WordRevealText key={paragraph} text={paragraph} as="p" className={styles.storyParagraph} fullColor="#25311f" dimBackground="#617A55" />)}
       </div>
     </section>
-
-    {gallery.length > 0 && <section aria-labelledby="about-gallery-title" className={`${styles.container} ${styles.section}`}>
-      <h2 id="about-gallery-title" className={styles.heading}>{locale === 'ar' ? 'معرض الصور' : 'Photo gallery'}</h2>
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {gallery.map(photo => <figure key={photo.id}>
-          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl">
-            <Image src={photo.photo_url} alt="" fill className="object-cover" sizes="(min-width: 1280px) 370px, (min-width: 1024px) 31vw, (min-width: 640px) 46vw, calc(100vw - 40px)" />
-          </div>
-          {photo.caption && <figcaption className="mt-2 text-sm">{photo.caption}</figcaption>}
-        </figure>)}
-      </div>
-    </section>}
 
     <section id="class-feeling" aria-labelledby="class-title" className={`${styles.container} ${styles.section}`}>
       <h2 id="class-title" className={`${styles.heading} ${styles.reveal}`}>{copy.classHeading}</h2>

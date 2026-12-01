@@ -6,8 +6,7 @@ export const aboutImageSlots = [
   { placement: 'about_story', label: 'صورة كارد قصتي', fallback: '/images/story-waterfall.png' },
 ] as const
 
-export type SiteGallery = 'about_gallery' | 'home_gallery'
-export type SiteImagePlacement = (typeof aboutImageSlots)[number]['placement'] | SiteGallery
+export type SiteImagePlacement = (typeof aboutImageSlots)[number]['placement'] | 'home_gallery'
 export type SiteImage = {
   id: string
   placement: SiteImagePlacement

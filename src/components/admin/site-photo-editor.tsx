@@ -20,7 +20,7 @@ export default function SitePhotoEditor({ placement, title, photos, fallback }: 
 }) {
   const router = useRouter()
   const titleId = useId()
-  const gallery = placement === 'about_gallery' || placement === 'home_gallery'
+  const gallery = placement === 'home_gallery'
   const [editingId, setEditingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ error: boolean; text: string }>()

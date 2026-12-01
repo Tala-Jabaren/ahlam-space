@@ -13,7 +13,7 @@ export default async function AdminSiteImagesPage({ searchParams }: { searchPara
   const [{ view }, supabase] = await Promise.all([searchParams, getAdminSession()])
   const home = view === 'home'
   const { data: photos, error } = await loadSiteImages(
-    supabase, home ? ['home_gallery'] : [...aboutImageSlots.map(slot => slot.placement), 'about_gallery'],
+    supabase, home ? ['home_gallery'] : aboutImageSlots.map(slot => slot.placement),
   )
 
   return <main dir="rtl" lang="ar" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -38,14 +38,11 @@ export default async function AdminSiteImagesPage({ searchParams }: { searchPara
       <div className="mt-6">
         <SitePhotoEditor key="home_gallery" placement="home_gallery" title="صور الشريط المتحرّك" photos={photos} />
       </div>
-    ) : <div className="mt-6 space-y-6">
-      <section aria-labelledby="about-slots" className="space-y-3">
-        <h2 id="about-slots" className="text-lg font-semibold text-[#465d3d]">الصور الموجودة في الصفحة</h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {aboutImageSlots.map(slot => <SitePhotoEditor key={slot.placement} placement={slot.placement} title={slot.label} fallback={slot.fallback} photos={photos.filter(photo => photo.placement === slot.placement)} />)}
-        </div>
-      </section>
-      <SitePhotoEditor key="about_gallery" placement="about_gallery" title="صور إضافية في صفحة من نحن" photos={photos.filter(photo => photo.placement === 'about_gallery')} />
-    </div>}
+    ) : <section aria-labelledby="about-slots" className="mt-6 space-y-3">
+      <h2 id="about-slots" className="text-lg font-semibold text-[#465d3d]">الصور الموجودة في الصفحة</h2>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {aboutImageSlots.map(slot => <SitePhotoEditor key={slot.placement} placement={slot.placement} title={slot.label} fallback={slot.fallback} photos={photos.filter(photo => photo.placement === slot.placement)} />)}
+      </div>
+    </section>}
   </main>
 }
