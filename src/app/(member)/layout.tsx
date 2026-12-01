@@ -91,11 +91,11 @@ export default async function MemberLayout({
 
       <div className="min-h-screen pb-24 md:pb-0 md:pe-72">
         <header className="sticky top-0 z-30 border-b border-[#617A55]/15 bg-[#F7F6F0]/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             <Link
               href="/account"
               title={fullName}
-              className="inline-flex min-h-11 min-w-0 max-w-xs items-center gap-2 rounded-full bg-[var(--blue-soft)] ps-2 pe-4 text-sm font-semibold text-[var(--blue-deep)] transition-colors hover:bg-[var(--blue-mist)] focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="inline-flex min-h-11 min-w-0 max-w-xs items-center gap-1.5 rounded-full bg-[var(--blue-soft)] px-2 text-sm font-semibold text-[var(--blue-deep)] transition-colors hover:bg-[var(--blue-mist)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-2 sm:pe-4"
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#F7F6F0]">
                 <UserRound aria-hidden="true" size={19} strokeWidth={1.75} />
@@ -110,6 +110,7 @@ export default async function MemberLayout({
               <House aria-hidden="true" size={16} />
               {backToSite}
             </Link>
+            <LogoutButton variant="mobile" />
           </div>
         </header>
 
