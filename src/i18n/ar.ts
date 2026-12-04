@@ -350,7 +350,6 @@ export const ar = {
     alreadyBookedError: 'أنتِ مسجلة بالفعل في هذه الحصة.',
     notEligibleError: 'هذه الحصة لا تشمل الباقات.',
     noCreditError: 'لا يوجد رصيد كافٍ في باقتك.',
-    tooLateError: 'تعذّر إتمام الحجز عبر تحويل بنكي لقرب موعد الحصة. تواصلي مع أحلام.',
     sessionStartedError: 'بدأت هذه الحصة بالفعل.',
     bookingGenericError: 'تعذّر إتمام الحجز. حاولي مرة أخرى.',
     bookingLoading: 'جارٍ الحجز...',
@@ -373,10 +372,7 @@ export const ar = {
     consentCancellation: 'سياسة الإلغاء',
     fullBadge: 'ممتلئة',
     fullMessage: 'عذرًا، هذه الحصة ممتلئة',
-    tooLateMessagePrefix:
-      'عذرًا، لم يعد هناك وقت كافٍ لإتمام الحوالة البنكية قبل بدء هذه الحصة. يرجى',
-    tooLateContactLink: 'التواصل معنا',
-    tooLateMessageSuffix: 'مباشرة لترتيب الحجز.',
+    tooLateMessage: 'بدأت هذه الحصة بالفعل.',
     errorMessage: 'حدث خطأ أثناء الحجز، حاولي مرة أخرى',
   },
   courses: {
