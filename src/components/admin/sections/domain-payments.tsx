@@ -346,9 +346,19 @@ export default async function DomainPayments({ kind, filter, selectedId, include
                   rpcName="admin_confirm_payment"
                   args={{ p_kind: row.kind, p_id: row.id }}
                   label="تأكيد الدفع"
-                  confirmMessage={`هل أنتِ متأكدة من تأكيد دفع ${row.item}؟`}
+                  confirmMessage={
+                    row.status === 'cancelled'
+                      ? `هذا الحجز ملغى حاليًا. هل أنتِ متأكدة من تأكيد دفع ${row.item} وإعادة حجز المقعد؟`
+                      : `هل أنتِ متأكدة من تأكيد دفع ${row.item}؟`
+                  }
                   successMessage="تم تأكيد الدفع بنجاح."
-                  disabled={row.isPaid || row.status === 'cancelled'}
+                  // A cancelled booking can still be confirmed as long as it
+                  // was never actually paid (admin_confirm_payment itself is
+                  // the real guard - paid_at is what blocks a genuine refund
+                  // case from being reopened this way). Only bookings can be
+                  // revived like this; a cancelled course/order stays
+                  // blocked, unchanged from before.
+                  disabled={row.isPaid || (row.status === 'cancelled' && row.kind !== 'booking')}
                 />
                 {row.kind === 'booking' && includePackageInfo && !row.isCancelled && (
                   <AdminCancelBookingButton
