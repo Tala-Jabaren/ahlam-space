@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import PaymentConfirmationBlock from '@/components/payment-confirmation-block'
-import { WHATSAPP_URL } from '@/content/site-contact'
 import { createClient } from '@/lib/supabase/client'
 import { loginHref } from '@/lib/login-redirect'
 import { useT } from '@/i18n/i18n-context'
@@ -68,7 +67,7 @@ export default function BookSessionButton({
     if (error) {
       if (error.message === 'SESSION_FULL_OR_UNAVAILABLE') {
         setState('full')
-      } else if (error.message === 'TOO_LATE_FOR_BANK_TRANSFER') {
+      } else if (error.message === 'SESSION_STARTED') {
         setState('too_late')
       } else {
         setState('error')
@@ -171,13 +170,7 @@ export default function BookSessionButton({
         <p className="text-sm text-red-600">{t.schedule.fullMessage}</p>
       )}
       {state === 'too_late' && (
-        <p className="text-sm text-red-600">
-          {t.schedule.tooLateMessagePrefix}{' '}
-          <a href={WHATSAPP_URL} className="underline">
-            {t.schedule.tooLateContactLink}
-          </a>{' '}
-          {t.schedule.tooLateMessageSuffix}
-        </p>
+        <p className="text-sm text-red-600">{t.schedule.tooLateMessage}</p>
       )}
       {state === 'error' && (
         <p className="text-sm text-red-600">{t.schedule.errorMessage}</p>

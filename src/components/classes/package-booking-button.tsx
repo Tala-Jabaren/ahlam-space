@@ -23,14 +23,13 @@ type Props = {
 type Method = 'package' | 'cash'
 type State = 'idle' | 'booking' | 'error'
 
-const ERROR_KEYS: Record<string, 'forbiddenError' | 'sessionFullError' | 'alreadyBookedError' | 'notEligibleError' | 'noCreditError' | 'tooLateError' | 'sessionStartedError'> = {
+const ERROR_KEYS: Record<string, 'forbiddenError' | 'sessionFullError' | 'alreadyBookedError' | 'notEligibleError' | 'noCreditError' | 'sessionStartedError'> = {
   FORBIDDEN: 'forbiddenError',
   SESSION_FULL: 'sessionFullError',
   SESSION_FULL_OR_UNAVAILABLE: 'sessionFullError',
   ALREADY_BOOKED: 'alreadyBookedError',
   NOT_PACKAGE_ELIGIBLE: 'notEligibleError',
   NO_PACKAGE_CREDIT: 'noCreditError',
-  TOO_LATE_FOR_BANK_TRANSFER: 'tooLateError',
   SESSION_STARTED: 'sessionStartedError',
 }
 

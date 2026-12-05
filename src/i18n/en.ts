@@ -351,7 +351,6 @@ export const en: typeof ar = {
     alreadyBookedError: "You're already registered for this class.",
     notEligibleError: "This class doesn't accept packages.",
     noCreditError: "There isn't enough balance left in your package.",
-    tooLateError: 'This class starts too soon for a bank transfer. Please contact Ahlam.',
     sessionStartedError: 'This class has already started.',
     bookingGenericError: 'Could not complete the booking. Please try again.',
     bookingLoading: 'Booking...',
@@ -374,10 +373,7 @@ export const en: typeof ar = {
     consentCancellation: 'Cancellation Policy',
     fullBadge: 'Full',
     fullMessage: 'Sorry, this class is full',
-    tooLateMessagePrefix:
-      'Sorry, there’s no longer enough time to complete a bank transfer before this class starts. Please',
-    tooLateContactLink: 'contact us',
-    tooLateMessageSuffix: 'directly to arrange your booking.',
+    tooLateMessage: 'This class has already started.',
     errorMessage: 'Something went wrong while booking, please try again',
   },
   courses: {
