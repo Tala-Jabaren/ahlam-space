@@ -5,6 +5,7 @@ import AdminDeleteButton from '@/components/admin/admin-delete-button'
 import Link from 'next/link'
 import AdminRpcButton from '@/components/admin/admin-rpc-button'
 import AdminCancelBookingButton from '@/components/admin/admin-cancel-booking-button'
+import BookingStatusSelect from '@/components/admin/booking-status-select'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getEmailsByIds } from '@/lib/admin-user-emails'
 
@@ -342,30 +343,36 @@ export default async function DomainPayments({ kind, filter, selectedId, include
                 </div>
 
                 <div className="flex flex-wrap items-start gap-3">
-                <AdminRpcButton
-                  rpcName="admin_confirm_payment"
-                  args={{ p_kind: row.kind, p_id: row.id }}
-                  label="تأكيد الدفع"
-                  confirmMessage={
-                    row.status === 'cancelled'
-                      ? `هذا الحجز ملغى حاليًا. هل أنتِ متأكدة من تأكيد دفع ${row.item} وإعادة حجز المقعد؟`
-                      : `هل أنتِ متأكدة من تأكيد دفع ${row.item}؟`
-                  }
-                  successMessage="تم تأكيد الدفع بنجاح."
-                  // A cancelled booking can still be confirmed as long as it
-                  // was never actually paid (admin_confirm_payment itself is
-                  // the real guard - paid_at is what blocks a genuine refund
-                  // case from being reopened this way). Only bookings can be
-                  // revived like this; a cancelled course/order stays
-                  // blocked, unchanged from before.
-                  disabled={row.isPaid || (row.status === 'cancelled' && row.kind !== 'booking')}
-                />
-                {row.kind === 'booking' && includePackageInfo && !row.isCancelled && (
-                  <AdminCancelBookingButton
+                {row.kind === 'booking' && includePackageInfo && !row.packagePurchaseId ? (
+                  // Non-package bookings can be moved freely between all
+                  // three states they can actually be in - one picker
+                  // instead of a confirm button plus a separate cancel
+                  // button. Package bookings keep the pair below: they're
+                  // always already paid (a credit spent at booking time),
+                  // so there's no "unpaid" state for them to move to.
+                  <BookingStatusSelect
                     bookingId={row.id}
-                    isPackageBooking={Boolean(row.packagePurchaseId)}
-                    isPaidRegular={!row.packagePurchaseId && row.isPaid}
+                    currentState={row.isCancelled ? 'cancelled' : row.isPaid ? 'paid' : 'unpaid'}
+                    itemLabel={row.item}
                   />
+                ) : (
+                  <>
+                    <AdminRpcButton
+                      rpcName="admin_confirm_payment"
+                      args={{ p_kind: row.kind, p_id: row.id }}
+                      label="تأكيد الدفع"
+                      confirmMessage={`هل أنتِ متأكدة من تأكيد دفع ${row.item}؟`}
+                      successMessage="تم تأكيد الدفع بنجاح."
+                      disabled={row.isPaid || row.status === 'cancelled'}
+                    />
+                    {row.kind === 'booking' && includePackageInfo && !row.isCancelled && (
+                      <AdminCancelBookingButton
+                        bookingId={row.id}
+                        isPackageBooking={Boolean(row.packagePurchaseId)}
+                        isPaidRegular={!row.packagePurchaseId && row.isPaid}
+                      />
+                    )}
+                  </>
                 )}
                 <div className="ms-auto border-s border-[#617A55]/15 ps-4"><AdminDeleteButton kind={row.kind === 'course' ? 'course_purchase' : row.kind} id={row.id} label={`${row.item} / ${row.customer.name}`} /></div>
                 </div>
