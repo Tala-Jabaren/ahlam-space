@@ -80,8 +80,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (status === 'approved' || status === 'declined') {
       try {
         await sendApplicationStatusEmail(id, status)
-      } catch (error) {
-        console.error('trip-applications/review: failed to send status email.', error instanceof Error ? error.message : '')
+      } catch {
+        console.error('trip-applications/review: failed to send status email.')
       }
     }
 
@@ -122,5 +122,6 @@ async function sendApplicationStatusEmail(applicationId: string, status: 'approv
         )
       : buildTripDeclinedEmail(trip.title, SITE_URL)
 
-  await sendEmail(mailer, { to: [application.email], subject, html, text })
+  const { error } = await sendEmail(mailer, { to: [application.email], subject, html, text })
+  if (error) throw error
 }
