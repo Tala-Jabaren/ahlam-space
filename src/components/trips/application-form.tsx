@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, useId, useRef, useState, type FormEvent } from 'react'
+import { forwardRef, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { tripApplicationInputSchema } from '@/lib/trips'
@@ -131,6 +131,7 @@ export default function ApplicationForm({
   const [busy, setBusy] = useState(false)
   const [submitted, setSubmitted] = useState(false)
 
+  const confirmationRef = useRef<HTMLHeadingElement>(null)
   const fullNameRef = useRef<HTMLInputElement>(null)
   const phoneRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
@@ -172,12 +173,16 @@ export default function ApplicationForm({
     consent: 'consent-error',
   }
 
+  useEffect(() => {
+    if (submitted) confirmationRef.current?.focus()
+  }, [submitted])
+
   if (submitted) {
     return (
       <div className="mt-10 rounded-2xl border border-[#617A55]/15 bg-white p-8 text-center">
-        <h2 className="font-serif text-2xl text-[#25311f]">تم إرسال طلبك</h2>
+        <h2 ref={confirmationRef} tabIndex={-1} className="font-serif text-2xl text-[#25311f]">تم استلام طلب انضمامك.</h2>
         <p className="mt-3 text-sm leading-7 text-[#4f5d49]">
-          استلمنا طلب مشاركتك. ستراجع أحلام طلبك، وسنرسل لك بريدًا إلكترونيًا فور تأكيد مشاركتك.
+          الحجز غير نهائي حتى تؤكّد أحلام طلبك. لما أحلام تأكّد قبولك، رح نرسل لك تفاصيل تحويل المبلغ للبنك بالإيميل.
         </p>
         <Link
           href="/trips"

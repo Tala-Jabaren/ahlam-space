@@ -1,5 +1,6 @@
 import { escapeHtml, emailFooterHtml, emailFooterText, wrapEmailHtml } from './html'
 import { formatTripDate } from '@/components/trips/trip-card'
+import { BANK } from '@/content/site-contact'
 import { formatMeetingTimeForEmail } from './trip-reminder-email'
 
 export type TripApplicationApprovedData = {
@@ -10,10 +11,6 @@ export type TripApplicationApprovedData = {
   meetingPoint: string | null
 }
 
-// No bank-transfer block here (unlike the booking/order payment screens) -
-// public.trips has no price column at all (see supabase/trips.sql's own
-// note: "the owner hasn't decided on one yet"), so there is never a
-// payment actually due for a trip application to mention.
 export function buildTripApprovedEmail(data: TripApplicationApprovedData, siteUrl: string) {
   const dateLabel = formatTripDate(data.startsOn)
   const tripsUrl = `${siteUrl}/trips`
@@ -34,6 +31,15 @@ export function buildTripApprovedEmail(data: TripApplicationApprovedData, siteUr
     : '<p style="margin:0 0 20px;">سنرسل لك ساعة ومكان التجمع بمجرد تحديدهما.</p>'
   const meetingNoteText = data.meetingTime ? '' : 'سنرسل لك ساعة ومكان التجمع بمجرد تحديدهما.\n'
 
+  const paymentRows = [
+    ['وسيلة الدفع', 'حوالة بنكية'],
+    ['اسم البنك', BANK.bankName],
+    ['صاحب الحساب', BANK.accountHolder],
+    ['رقم الحساب (IBAN)', BANK.iban],
+  ]
+  const paymentHeading = 'طريقة الدفع'
+  const paymentNote = 'الدفع عن طريق حوالة بنكية. يرجى التواصل مع أحلام بخصوص التحويل.'
+
   const html = wrapEmailHtml(`
 <p style="font-size:16px;line-height:1.8;margin:0 0 20px;">تم تأكيد طلب مشاركتك، تقدري تيجي معنا! 🌿</p>
 <table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 20px;font-size:15px;">
@@ -47,6 +53,16 @@ ${rows
   .join('\n')}
 </table>
 ${meetingNote}
+<div style="background-color:#ffffff;border:1px solid #D6E2B6;border-radius:12px;padding:16px;margin:0 0 20px;">
+<h2 style="font-size:17px;color:#617A55;margin:0 0 8px;">${paymentHeading}</h2>
+<table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 12px;font-size:15px;">
+${paymentRows.map(([label, value]) => `<tr>
+<td style="padding:6px 12px 6px 0;color:#617A55;vertical-align:top;">${escapeHtml(label)}</td>
+<td style="padding:6px 0;font-weight:700;"><span dir="auto">${escapeHtml(value)}</span></td>
+</tr>`).join('\n')}
+</table>
+<p style="font-size:15px;line-height:1.8;margin:0;">${paymentNote}</p>
+</div>
 <p style="margin:0 0 24px;">
 <a href="${tripsUrl}" style="display:inline-block;background-color:#617A55;color:#ffffff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:700;">عرض مشاويري</a>
 </p>
@@ -59,6 +75,7 @@ ${emailFooterHtml()}
     ...rows.map(([label, value]) => `${label}: ${value}`),
     '',
     meetingNoteText.trim(),
+    ['', paymentHeading, ...paymentRows.map(([label, value]) => `${label}: ${value}`), paymentNote, ''].join('\n'),
     `عرض مشاويري: ${tripsUrl}`,
     '',
     emailFooterText(),
