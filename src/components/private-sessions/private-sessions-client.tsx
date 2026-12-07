@@ -32,7 +32,6 @@ export default function PrivateSessionsClient({ catalog, bookingInDialog }: { ca
   const [message, setMessage] = useState('')
   const [preferredSlots, setPreferredSlots] = useState<string[]>([])
   const [status, setStatus] = useState<SubmitStatus>('idle')
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   function handleRequestClick(serviceId: number) {
     setSelectedId(serviceId)
@@ -53,21 +52,18 @@ export default function PrivateSessionsClient({ catalog, bookingInDialog }: { ca
       return
     }
     setStatus('submitting')
-    setErrorMessage(null)
-
-    const supabase = createClient()
-    const { error } = await supabase.from('session_requests').insert({
-      session_type: selectedService.title_ar,
-      full_name: fullName,
-      phone,
-      email: email || null,
-      message: message || null,
-      preferred_slots: preferredSlots,
-    })
-
-    if (error) {
+    try {
+      const { error } = await createClient().from('session_requests').insert({
+        session_type: selectedService.title_ar,
+        full_name: fullName,
+        phone,
+        email: email || null,
+        message: message || null,
+        preferred_slots: preferredSlots,
+      })
+      if (error) throw error
+    } catch {
       setStatus('error')
-      setErrorMessage(error.message)
       return
     }
 
@@ -171,7 +167,6 @@ export default function PrivateSessionsClient({ catalog, bookingInDialog }: { ca
       {status === 'error' && (
         <p role="alert" className="mt-3 text-sm text-red-700">
           {t.privateSessions.errorPrefix}
-          {errorMessage ? `: ${errorMessage}` : ''}
           {t.privateSessions.errorSuffix}
         </p>
       )}
