@@ -63,7 +63,7 @@ export default function PrivateSessionRequestNote({ requestId }: { requestId: st
           if (!open && savedNote === null && status === 'idle') void load()
         }}
       >
-        <LockKeyhole size={17} aria-hidden="true" /> ملاحظات أحلام
+        <LockKeyhole size={17} aria-hidden="true" /> ملاحظات الإدارة
       </button>
       <div id={id} hidden={!open} className="mt-3">
         {status === 'loading' && <p role="status" className="text-sm text-[#465d3d]">جارٍ تحميل الملاحظات…</p>}
