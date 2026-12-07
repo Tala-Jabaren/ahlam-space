@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useState, type Ref } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { useT } from '@/i18n/i18n-context'
 import { formatPreferredSlot, MAX_PREFERRED_SLOTS, studioMinute } from '@/lib/private-session-preferences'
@@ -17,10 +17,14 @@ export default function PreferredTimes({
   slots,
   onChange,
   disabled,
+  fieldsetRef,
+  missing,
 }: {
   slots: string[]
   onChange: (slots: string[]) => void
   disabled: boolean
+  fieldsetRef: Ref<HTMLFieldSetElement>
+  missing: boolean
 }) {
   const { t, locale } = useT()
   const copy = t.privateSessions.availability
@@ -30,6 +34,7 @@ export default function PreferredTimes({
   const [time, setTime] = useState('')
   const [error, setError] = useState<string | null>(null)
   const timeId = useId()
+  const errorId = useId()
 
   const firstDay = new Date(`${displayedMonth}-01T00:00:00Z`)
   const lastDay = new Date(`${monthAfter(displayedMonth, 1)}-01T00:00:00Z`)
@@ -57,12 +62,13 @@ export default function PreferredTimes({
   }
 
   return (
-    <fieldset disabled={disabled} className="mt-6 min-w-0 rounded-2xl border border-[#617A55]/20 bg-[#F7F6F0] px-3 pb-4 sm:px-5">
+    <fieldset ref={fieldsetRef} tabIndex={-1} disabled={disabled} aria-invalid={missing || undefined} aria-describedby={missing ? errorId : undefined} className="mt-6 min-w-0 rounded-2xl border border-[#617A55]/20 bg-[#F7F6F0] px-3 pb-4 sm:px-5">
       <legend className="inline-flex items-center gap-2 px-2 text-sm font-semibold text-[#25311f]">
         <CalendarDays aria-hidden="true" size={17} />
         {copy.heading}
       </legend>
       <p className="my-3 text-sm leading-6 text-[#465d3d]">{copy.instructions}</p>
+      {missing && <p id={errorId} role="alert" className="mb-3 text-sm font-medium text-red-700">{copy.required}</p>}
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,0.65fr)]">
         <div className="rounded-xl border border-[#617A55]/15 bg-white p-2 sm:p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
