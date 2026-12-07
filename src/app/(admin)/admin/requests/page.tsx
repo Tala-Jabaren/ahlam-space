@@ -2,7 +2,7 @@ import Link from 'next/link'
 import NotificationItem from '@/components/admin/notifications/notification-item'
 import { getAdminNotificationCounts } from '@/components/admin/notifications/notification-data'
 import AdminDeleteButton from '@/components/admin/admin-delete-button'
-import { getAdminSession, hasPrimaryAdminAccess } from '@/components/admin/admin-session'
+import { getAdminSession } from '@/components/admin/admin-session'
 import PrivateSessionRequestNote from '@/components/admin/private-session-request-note'
 import RequestStatusSelect from '@/components/admin/request-status-select'
 import { formatPreferredSlot } from '@/lib/private-session-preferences'
@@ -73,7 +73,7 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
   const onlyPending = status === 'pending'
   // getAdminNotificationCounts() is independent of the session_requests
   // query - run them together instead of waiting on the counts first.
-  const [{ available }, { data, error }, isPrimaryAdmin] = await Promise.all([
+  const [{ available }, { data, error }] = await Promise.all([
     getAdminNotificationCounts(),
     supabase
       .from('session_requests')
@@ -81,7 +81,6 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
       .order('created_at', { ascending: false })
       .match({ ...(selectedId ? { id: selectedId } : {}), ...(onlyPending ? { status: 'pending' } : {}) })
       .returns<SessionRequest[]>(),
-    hasPrimaryAdminAccess(),
   ])
 
   return (
@@ -132,7 +131,7 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
                       </div>
                     )}
                     {request.message && <div className="mt-4 border-t border-[#617A55]/15 pt-4"><h3 className="text-xs font-semibold text-[#617A55]">الرسالة</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7 text-[#617A55]">{request.message}</p></div>}
-                    {isPrimaryAdmin && <PrivateSessionRequestNote requestId={request.id} />}
+                    <PrivateSessionRequestNote requestId={request.id} />
                   </div>
                   <div className="flex flex-col items-start gap-3"><RequestStatusSelect id={request.id} status={request.status} /><AdminDeleteButton kind="request" id={request.id} label={`طلب جلسة / ${request.full_name}`} /></div>
                 </div>
