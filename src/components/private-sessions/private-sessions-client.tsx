@@ -1,6 +1,8 @@
 'use client'
 
 import { X } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useId, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useT } from '@/i18n/i18n-context'
@@ -11,10 +13,11 @@ import { studioMinute } from '@/lib/private-session-preferences'
 import PrivateSessionCard from './private-session-card'
 import PreferredTimes from './preferred-times'
 
-type SubmitStatus = 'idle' | 'submitting' | 'success' | 'past-times' | 'error'
+type SubmitStatus = 'idle' | 'submitting' | 'success' | 'missing-times' | 'past-times' | 'error'
 
 export default function PrivateSessionsClient({ catalog, bookingInDialog }: { catalog: PrivateSessionService[]; bookingInDialog: boolean }) {
   const { t, dir, locale } = useT()
+  const router = useRouter()
   const services = catalog.map((service) => ({
     ...service,
     title: locale === 'en' ? service.title_en || service.title_ar : service.title_ar,
@@ -22,6 +25,7 @@ export default function PrivateSessionsClient({ catalog, bookingInDialog }: { ca
     duration: locale === 'en' ? service.duration_en || service.duration_ar : service.duration_ar,
   }))
   const formRef = useRef<HTMLFormElement>(null)
+  const timesRef = useRef<HTMLFieldSetElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [selectedId, setSelectedId] = useState<number>()
@@ -46,6 +50,11 @@ export default function PrivateSessionsClient({ catalog, bookingInDialog }: { ca
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!selectedService || status === 'submitting') return
+    if (preferredSlots.length === 0) {
+      setStatus('missing-times')
+      timesRef.current?.focus()
+      return
+    }
     const now = studioMinute()
     if (preferredSlots.some((slot) => slot <= now)) {
       setStatus('past-times')
@@ -60,7 +69,7 @@ export default function PrivateSessionsClient({ catalog, bookingInDialog }: { ca
         email: email || null,
         message: message || null,
         preferred_slots: preferredSlots,
-      })
+      }, { defaultToNull: false })
       if (error) throw error
     } catch {
       setStatus('error')
@@ -73,6 +82,7 @@ export default function PrivateSessionsClient({ catalog, bookingInDialog }: { ca
     setEmail('')
     setMessage('')
     setPreferredSlots([])
+    if (bookingInDialog) router.refresh()
   }
 
   const form = (
@@ -135,12 +145,14 @@ export default function PrivateSessionsClient({ catalog, bookingInDialog }: { ca
       </div>
 
       <PreferredTimes
+        fieldsetRef={timesRef}
         slots={preferredSlots}
         onChange={(slots) => {
           setPreferredSlots(slots)
-          if (status === 'past-times' || status === 'success') setStatus('idle')
+          if (status === 'missing-times' || status === 'past-times' || status === 'success') setStatus('idle')
         }}
         disabled={status === 'submitting' || !selectedService}
+        missing={status === 'missing-times'}
       />
 
       <div className="mt-5 grid gap-2 text-sm font-medium text-[#617A55]">
@@ -162,7 +174,18 @@ export default function PrivateSessionsClient({ catalog, bookingInDialog }: { ca
         {status === 'submitting' ? t.privateSessions.submitting : t.privateSessions.submit}
       </button>
 
-      {status === 'success' && <p role="status" className="mt-3 text-sm text-[#465d3d]">{t.privateSessions.successMessage}</p>}
+      {status === 'success' && (
+        <div className="mt-3 text-sm text-[#465d3d]">
+          <p role="status">{t.privateSessions.successMessage}</p>
+          <Link
+            href="/member/private-sessions#session-history"
+            onClick={() => dialogRef.current?.close()}
+            className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          >
+            {t.privateSessions.history.view}
+          </Link>
+        </div>
+      )}
       {status === 'past-times' && <p role="alert" className="mt-3 text-sm text-red-700">{t.privateSessions.availability.past}</p>}
       {status === 'error' && (
         <p role="alert" className="mt-3 text-sm text-red-700">
