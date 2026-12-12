@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { BANK, bankDetailsArePlaceholders } from '@/content/site-contact'
 import { WHATSAPP_URL } from '@/content/site-contact'
@@ -28,23 +28,30 @@ function formatAmount(value: number, locale: string) {
   return `${new Intl.NumberFormat(locale).format(value)} ₪`
 }
 
-// Screen 2 of the approved design: a bottom sheet on mobile, centered
-// dialog on larger screens - same shell PackageBookingButton's confirm
-// sheet and class-card.tsx's success dialog use, so the three read as one
-// flow rather than three different components.
 export default function PackagePaymentSheet({ packageName, sessionsCount, price, reference, onClose }: Props) {
   const router = useRouter()
   const { t, dir, locale } = useT()
   const copy = t.classes.packages
   const [copied, setCopied] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    const root = document.documentElement
+    const body = document.body
+    const rootOverflow = root.style.overflow
+    const bodyOverflow = body.style.overflow
+    dialog.showModal()
+    root.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    return () => {
+      dialog.close()
+      root.style.overflow = rootOverflow
+      body.style.overflow = bodyOverflow
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  }, [])
 
   function handleReturn() {
     onClose()
@@ -66,18 +73,15 @@ export default function PackagePaymentSheet({ packageName, sessionsCount, price,
   const whatsappText = encodeURIComponent(`${copy.sendProofWhatsapp} - ${reference}`)
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       dir={dir}
-      role="dialog"
-      aria-modal="true"
       aria-label={copy.completePayment}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
-      onClick={onClose}
+      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[calc(100dvh_-_max(0.75rem,env(safe-area-inset-top)))] w-full max-w-none flex-col overflow-hidden rounded-t-[24px] bg-[#FAF7F2] p-0 shadow-xl backdrop:bg-black/40 open:flex sm:inset-0 sm:m-auto sm:max-h-[calc(100dvh_-_2rem)] sm:max-w-md sm:rounded-[24px]"
+      onCancel={event => { event.preventDefault(); onClose() }}
+      onClick={event => { if (event.target === event.currentTarget) onClose() }}
     >
-      <div
-        onClick={event => event.stopPropagation()}
-        className="motion-reduce:transition-none flex max-h-[90vh] w-full flex-col overflow-y-auto rounded-t-[24px] bg-[#FAF7F2] p-4 shadow-xl sm:max-w-md sm:rounded-[24px] sm:p-6"
-      >
+      <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:px-6 sm:pt-6">
         <div aria-hidden="true" className="mx-auto mb-3 h-[5px] w-11 rounded-full bg-[#E8E2D8] sm:hidden" />
 
         <button type="button" onClick={onClose} className="flex min-h-11 items-center gap-1 self-start text-[15px] font-medium text-[#617A55]">
@@ -98,7 +102,7 @@ export default function PackagePaymentSheet({ packageName, sessionsCount, price,
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-[#5C574F]">{copy.orderNumberRowLabel}</dt>
-              <dd className="font-mono font-semibold tracking-[1px] text-[#2B2A27]" dir="ltr">{reference}</dd>
+              <dd className="min-w-0 break-all font-mono font-semibold tracking-[1px] text-[#2B2A27]" dir="ltr">{reference}</dd>
             </div>
           </dl>
         </div>
@@ -125,7 +129,7 @@ export default function PackagePaymentSheet({ packageName, sessionsCount, price,
             </div>
             <div className="flex items-center justify-between gap-3">
               <dt className="text-[#5C574F]">{copy.bankRowAccount}</dt>
-              <dd className="font-mono font-semibold" dir="ltr">{BANK.iban}</dd>
+              <dd className="min-w-0 break-all font-mono font-semibold" dir="ltr">{BANK.iban}</dd>
             </div>
           </dl>
           <button
@@ -146,19 +150,21 @@ export default function PackagePaymentSheet({ packageName, sessionsCount, price,
           href={`${WHATSAPP_URL}?text=${whatsappText}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-4 text-[15px] font-semibold text-[#617A55] underline underline-offset-4"
+          className="mt-2 inline-flex min-h-11 items-center text-[15px] font-semibold text-[#617A55] underline underline-offset-4"
         >
           {copy.sendProofWhatsapp}
         </a>
+      </div>
 
+      <div className="shrink-0 border-t border-[#E8E2D8] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-5">
         <button
           type="button"
           onClick={handleReturn}
-          className="sticky bottom-0 mt-5 inline-flex min-h-[50px] w-full items-center justify-center rounded-xl bg-[#617A55] px-6 text-[17px] font-bold text-white transition hover:bg-[#4F6446]"
+          className="inline-flex min-h-[50px] w-full items-center justify-center rounded-xl bg-[#617A55] px-6 text-[17px] font-bold text-white transition hover:bg-[#4F6446]"
         >
           {copy.returnToClasses}
         </button>
       </div>
-    </div>
+    </dialog>
   )
 }
