@@ -69,6 +69,10 @@ type RecipientRow = {
   reminder_token: string
 }
 
+// Shared with the ?test= validation below - one definition of "looks like
+// an email" for the whole route.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 async function loadOptedInMembers(admin: ReturnType<typeof createAdminClient>) {
   // Deliberately no join against bookings - a member who's already booked
   // every class this week still gets the digest, same as one who hasn't
@@ -85,12 +89,30 @@ async function loadOptedInMembers(admin: ReturnType<typeof createAdminClient>) {
   }
 
   const rows = data ?? []
-  if (rows.length === 0) return []
+  if (rows.length === 0) return { members: [], skippedInvalidEmail: 0 }
 
   const emails = await getEmailsByIds(admin, rows.map((row) => row.id))
-  return rows
-    .filter((row) => emails.has(row.id))
-    .map((row) => ({ ...row, email: emails.get(row.id)! }))
+
+  // auth.users.email is not guaranteed to actually be an email address -
+  // a handful of old accounts in this project have a non-email placeholder
+  // there instead (no real address was ever captured for them). That's
+  // harmless for every other email this app sends (each one goes out on
+  // its own), but Resend's batch endpoint rejects the ENTIRE batch if even
+  // one recipient address is malformed - a single bad account here would
+  // otherwise silently block the digest for every real member in the same
+  // run. Filtering them out up front, rather than letting Resend reject
+  // the whole batch, is what actually fixes that.
+  let skippedInvalidEmail = 0
+  const members = rows.flatMap((row) => {
+    const email = emails.get(row.id)
+    if (!email || !EMAIL_RE.test(email)) {
+      if (emails.has(row.id)) skippedInvalidEmail += 1
+      return []
+    }
+    return [{ ...row, email }]
+  })
+
+  return { members, skippedInvalidEmail }
 }
 
 function buildRunKey(now: Date) {
@@ -164,10 +186,14 @@ async function sendDigest(
     return { sent: false, reason: 'no_upcoming_classes' as const, runKey }
   }
 
-  const members = await loadOptedInMembers(admin)
+  const { members, skippedInvalidEmail } = await loadOptedInMembers(admin)
+  if (skippedInvalidEmail > 0) {
+    // Count only, never the addresses themselves - see loadOptedInMembers.
+    console.warn(`weekly-class-digest: skipped ${skippedInvalidEmail} opted-in profile(s) with no valid email.`)
+  }
   if (members.length === 0) {
     await admin.from('reminder_sends').update({ recipients_count: 0 }).eq('id', claimed.id)
-    return { sent: false, reason: 'no_recipients' as const, runKey }
+    return { sent: false, reason: 'no_recipients' as const, runKey, skippedInvalidEmail }
   }
 
   const classesUrl = `${SITE_URL}/classes`
@@ -210,6 +236,7 @@ async function sendDigest(
     classesCount: classes.length,
     sentCount,
     failedChunks,
+    skippedInvalidEmail,
   }
 }
 
@@ -229,10 +256,14 @@ export async function GET(request: Request) {
   const admin = createAdminClient()
 
   if (dry) {
-    const [classes, members] = await Promise.all([loadUpcomingClasses(admin), loadOptedInMembers(admin)])
+    const [classes, { members, skippedInvalidEmail }] = await Promise.all([
+      loadUpcomingClasses(admin),
+      loadOptedInMembers(admin),
+    ])
     return Response.json({
       dry: true,
       wouldSendTo: members.length,
+      skippedInvalidEmail,
       classes: classes.map((item) => ({ name: item.name, sessionDate: item.sessionDate, startTime: item.startTime })),
     })
   }
@@ -246,7 +277,7 @@ export async function GET(request: Request) {
   }
 
   if (testEmail) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testEmail)) {
+    if (!EMAIL_RE.test(testEmail)) {
       return Response.json({ error: 'invalid_test_email' }, { status: 400 })
     }
     const classes = await loadUpcomingClasses(admin)
