@@ -5,10 +5,12 @@ import { getT } from '@/i18n/get-t'
 import { I18nProvider } from '@/i18n/i18n-context'
 import ClassWeekSections from '@/components/classes/class-week-sections'
 import ClassWeekRefresh from '@/components/classes/class-week-refresh'
+import MonthlySessionView from '@/components/classes/monthly-session-view'
 import type { ClassSession } from '@/components/classes/types'
 import { classCardData, loadClassBookings, sessionStart } from '@/lib/class-cards'
 import { CLASS_SCHEDULE_ZONE, getScheduleWindow, groupClassWeeks, resolveScheduleWeek, sessionsInWindow } from '@/lib/class-schedule-weeks'
 import { PACKAGES_ENABLED } from '@/lib/feature-flags'
+import { loadMonthlySessionView } from '@/lib/monthly-session'
 import { loadPackagePurchases, type PackagePurchaseSummary } from '@/lib/package-purchases'
 import PackagesGrid from './packages-grid'
 import type { PackageCardData } from './package-card'
@@ -16,19 +18,39 @@ import ActivePackageCard from './active-package-card'
 import MyPackagesPanel from './my-packages-panel'
 
 type ScheduleRow = ClassSession
+type ScheduleView = 'sessions' | 'packages' | 'monthly'
 
 export default async function MemberSchedulePage({ searchParams }: {
   searchParams: Promise<{ book?: string; view?: string }>
 }) {
   const { book: requestedSessionId, view } = await searchParams
-  // While PACKAGES_ENABLED is off, `view` is read but never acted on below -
-  // the toggle itself isn't rendered, and the only view ever shown is the
-  // existing single-session one, byte-for-byte what this page already did.
-  const showPackagesView = PACKAGES_ENABLED && view === 'packages'
-  const now = new Date()
-  const schedule = getScheduleWindow(now)
+  const activeView: ScheduleView =
+    view === 'monthly' ? 'monthly' : PACKAGES_ENABLED && view === 'packages' ? 'packages' : 'sessions'
+  const showPackagesView = activeView === 'packages'
   const { t, locale, dir } = await getT()
   const { supabase, user } = await getMemberSession()
+
+  // The Monthly Session tab needs none of the heavy classes/packages data
+  // loaded below - same early-return shape as /classes' own view=monthly
+  // branch (src/app/(public)/classes/page.tsx), so this stays a single,
+  // cheap query pair instead of being tangled into the schedule/packages
+  // fetch below.
+  if (activeView === 'monthly') {
+    const { session: monthlySession, booking: monthlyBooking } = await loadMonthlySessionView(supabase, user.id)
+    return <I18nProvider locale={locale} dictionary={t}>
+      <div dir={dir}>
+        <main className="px-4 pb-8 pt-3 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl">
+            <ScheduleTabs active="monthly" viewToggleLabel={t.classes.viewToggleLabel} singleSessionLabel={t.classes.singleSessionView} packagesLabel={t.classes.packagesView} />
+            <MonthlySessionView session={monthlySession} booking={monthlyBooking} isAuthenticated={Boolean(user)} />
+          </div>
+        </main>
+      </div>
+    </I18nProvider>
+  }
+
+  const now = new Date()
+  const schedule = getScheduleWindow(now)
   const [
     { data: classes, error: classesError },
     { data: sessions, error: sessionsError },
@@ -107,24 +129,7 @@ export default async function MemberSchedulePage({ searchParams }: {
               <ActivePackageCard purchase={packageSummary.active} locale={locale} t={t} />
             </div>
           )}
-          {PACKAGES_ENABLED && (
-            <nav className="mx-auto mb-5 grid grid-cols-2 gap-2 rounded-lg bg-[#C7D6E8]/25 p-1.5 sm:max-w-xl" aria-label={t.classes.viewToggleLabel}>
-              <Link
-                href="/member-schedule"
-                aria-current={!showPackagesView ? 'page' : undefined}
-                className={`flex min-h-12 items-center justify-center rounded-lg px-4 text-sm font-semibold transition motion-reduce:transition-none ${!showPackagesView ? 'bg-[#617A55] text-[#F7F6F0] shadow-sm' : 'hover:bg-[#D6E2B6]/60'}`}
-              >
-                {t.classes.singleSessionView}
-              </Link>
-              <Link
-                href="/member-schedule?view=packages"
-                aria-current={showPackagesView ? 'page' : undefined}
-                className={`flex min-h-12 items-center justify-center rounded-lg px-4 text-sm font-semibold transition motion-reduce:transition-none ${showPackagesView ? 'bg-[#617A55] text-[#F7F6F0] shadow-sm' : 'hover:bg-[#D6E2B6]/60'}`}
-              >
-                {t.classes.packagesView}
-              </Link>
-            </nav>
-          )}
+          <ScheduleTabs active={activeView} viewToggleLabel={t.classes.viewToggleLabel} singleSessionLabel={t.classes.singleSessionView} packagesLabel={t.classes.packagesView} />
 
           {showPackagesView ? (
             <>
@@ -161,4 +166,40 @@ export default async function MemberSchedulePage({ searchParams }: {
       </main>
     </div>
   </I18nProvider>
+}
+
+// Always includes the Monthly Session tab now (unlike the packages tab,
+// which stays gated behind PACKAGES_ENABLED) - hardcoded Arabic label, same
+// deliberate scope choice as /classes' own MonthlySessionTabs
+// (src/app/(public)/classes/page.tsx), not threaded through the i18n
+// dictionary.
+function ScheduleTabs({
+  active, viewToggleLabel, singleSessionLabel, packagesLabel,
+}: {
+  active: ScheduleView
+  viewToggleLabel: string
+  singleSessionLabel: string
+  packagesLabel: string
+}) {
+  const tabClass = (isActive: boolean) =>
+    `flex min-h-12 items-center justify-center rounded-lg px-4 text-sm font-semibold transition motion-reduce:transition-none ${isActive ? 'bg-[#617A55] text-[#F7F6F0] shadow-sm' : 'hover:bg-[#D6E2B6]/60'}`
+
+  return (
+    <nav
+      className={`mx-auto mb-5 grid gap-2 rounded-lg bg-[#C7D6E8]/25 p-1.5 sm:max-w-xl ${PACKAGES_ENABLED ? 'grid-cols-3' : 'grid-cols-2'}`}
+      aria-label={viewToggleLabel}
+    >
+      <Link href="/member-schedule" aria-current={active === 'sessions' ? 'page' : undefined} className={tabClass(active === 'sessions')}>
+        {singleSessionLabel}
+      </Link>
+      {PACKAGES_ENABLED && (
+        <Link href="/member-schedule?view=packages" aria-current={active === 'packages' ? 'page' : undefined} className={tabClass(active === 'packages')}>
+          {packagesLabel}
+        </Link>
+      )}
+      <Link href="/member-schedule?view=monthly" aria-current={active === 'monthly' ? 'page' : undefined} className={tabClass(active === 'monthly')}>
+        الجلسة الشهرية
+      </Link>
+    </nav>
+  )
 }

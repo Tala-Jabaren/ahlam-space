@@ -12,10 +12,11 @@ import { PACKAGES_ENABLED } from '@/lib/feature-flags'
 import ClassesBanner from '@/components/classes/classes-banner'
 import ClassesGrid from '@/components/classes/classes-grid'
 import ClassWeekRefresh from '@/components/classes/class-week-refresh'
-import MonthlySessionView, { type MonthlySessionBookingSummary, type MonthlySessionSummary } from '@/components/classes/monthly-session-view'
+import MonthlySessionView from '@/components/classes/monthly-session-view'
 import type { ClassSession } from '@/components/classes/types'
 import { classCardData, loadClassBookings, sessionStart } from '@/lib/class-cards'
 import { CLASS_SCHEDULE_ZONE, getScheduleWindow, groupClassWeeks, isUpcomingSession, resolveScheduleWeek } from '@/lib/class-schedule-weeks'
+import { loadMonthlySessionView } from '@/lib/monthly-session'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale()
@@ -26,68 +27,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type ScheduleRow = ClassSession
-
-async function loadMonthlySessionView(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string | undefined
-) {
-  const { data: session } = await supabase
-    .from('monthly_sessions')
-    .select('id, title, description, starts_at, in_person_location, price_in_person, price_zoom, in_person_capacity, zoom_capacity, in_person_booked_count, zoom_booked_count, registration_deadline')
-    .eq('is_published', true)
-    .gt('starts_at', new Date().toISOString())
-    .order('starts_at', { ascending: true })
-    .limit(1)
-    .maybeSingle()
-
-  if (!session) return { session: null, booking: null }
-
-  const summary: MonthlySessionSummary = {
-    id: session.id,
-    title: session.title,
-    description: session.description,
-    startsAt: session.starts_at,
-    inPersonLocation: session.in_person_location,
-    priceInPerson: session.price_in_person,
-    priceZoom: session.price_zoom,
-    inPersonCapacity: session.in_person_capacity,
-    zoomCapacity: session.zoom_capacity,
-    inPersonBookedCount: session.in_person_booked_count,
-    zoomBookedCount: session.zoom_booked_count,
-    registrationDeadline: session.registration_deadline,
-  }
-
-  if (!userId) return { session: summary, booking: null }
-
-  const { data: bookingRow } = await supabase
-    .from('monthly_session_bookings')
-    .select('id, attendance_mode, status, payment_status, amount, reference')
-    .eq('session_id', session.id)
-    .eq('user_id', userId)
-    .neq('status', 'cancelled')
-    .maybeSingle()
-    .returns<{
-      id: string
-      attendance_mode: 'in_person' | 'zoom'
-      status: 'pending' | 'confirmed' | 'cancelled'
-      payment_status: 'pending' | 'paid'
-      amount: number
-      reference: string | null
-    }>()
-
-  const booking: MonthlySessionBookingSummary | null = bookingRow
-    ? {
-        id: bookingRow.id,
-        attendanceMode: bookingRow.attendance_mode,
-        status: bookingRow.status,
-        paymentStatus: bookingRow.payment_status,
-        amount: bookingRow.amount,
-        reference: bookingRow.reference,
-      }
-    : null
-
-  return { session: summary, booking }
-}
 
 export default async function ClassesPage({ searchParams }: {
   searchParams: Promise<{ book?: string; view?: string }>
