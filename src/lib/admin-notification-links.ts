@@ -13,7 +13,7 @@ export const notificationDestinations: Record<AdminNotificationKind, { section: 
   // (src/components/admin/sections/package-payments.tsx) - not the
   // booking "الدفعات" tab, which only ever lists booking payments.
   package_purchase: { section: '/admin/classes', tab: 'packages' },
-  // Rendered inside the "الجلسة الشهرية" tab, alongside the Classes
+  // Rendered inside the "جلسات شهرية" tab, alongside the Classes
   // domain (same reasoning as package_purchase above - it's a tab on the
   // Classes admin page, not a separate top-level section).
   monthly_session_booking: { section: '/admin/classes', tab: 'monthly' },

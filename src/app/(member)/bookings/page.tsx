@@ -279,10 +279,10 @@ export default async function MyBookingsPage({
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <span className="inline-flex min-h-7 items-center rounded-full bg-[#D6E2B6]/70 px-3 text-xs font-semibold">
-                        الجلسة الشهرية
+                        جلسة شهرية
                       </span>
                       <h2 className="mt-2 break-words font-serif text-2xl leading-tight sm:text-3xl">
-                        {session?.title ?? 'الجلسة الشهرية'}
+                        {session?.title ?? 'جلسة شهرية'}
                       </h2>
                     </div>
 

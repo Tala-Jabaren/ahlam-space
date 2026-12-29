@@ -12,11 +12,11 @@ import { PACKAGES_ENABLED } from '@/lib/feature-flags'
 import ClassesBanner from '@/components/classes/classes-banner'
 import ClassesGrid from '@/components/classes/classes-grid'
 import ClassWeekRefresh from '@/components/classes/class-week-refresh'
-import MonthlySessionView from '@/components/classes/monthly-session-view'
+import MonthlySessionsGrid from '@/components/classes/monthly-session-view'
 import type { ClassSession } from '@/components/classes/types'
 import { classCardData, loadClassBookings, sessionStart } from '@/lib/class-cards'
 import { CLASS_SCHEDULE_ZONE, getScheduleWindow, groupClassWeeks, isUpcomingSession, resolveScheduleWeek } from '@/lib/class-schedule-weeks'
-import { loadMonthlySessionView } from '@/lib/monthly-session'
+import { loadMonthlySessionsView } from '@/lib/monthly-session'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale()
@@ -40,13 +40,13 @@ export default async function ClassesPage({ searchParams }: {
   if (!user) redirect(loginHref('/classes'))
 
   if (view === 'monthly') {
-    const { session: monthlySession, booking: monthlyBooking } = await loadMonthlySessionView(supabase, user.id)
+    const { sessions: monthlySessions, bookings: monthlyBookings } = await loadMonthlySessionsView(supabase, user.id)
     return <div dir={dir}>
       <ClassesBanner title={t.classes.heading} tagline={t.classes.tagline} />
       <div className="px-5 py-16 sm:px-8 lg:px-10">
         <section className="mx-auto max-w-7xl">
           <MonthlySessionTabs active="monthly" />
-          <MonthlySessionView session={monthlySession} booking={monthlyBooking} isAuthenticated={Boolean(user)} />
+          <MonthlySessionsGrid sessions={monthlySessions} bookings={monthlyBookings} isAuthenticated={Boolean(user)} />
         </section>
       </div>
     </div>
@@ -136,7 +136,7 @@ function MonthlySessionTabs({ active }: { active: 'classes' | 'monthly' }) {
         aria-current={active === 'monthly' ? 'page' : undefined}
         className={`flex min-h-12 items-center justify-center rounded-lg px-4 text-sm font-semibold transition motion-reduce:transition-none ${active === 'monthly' ? 'bg-[#617A55] text-[#F7F6F0] shadow-sm' : 'hover:bg-[#D6E2B6]/60'}`}
       >
-        الجلسة الشهرية
+        جلسات شهرية
       </Link>
     </nav>
   )

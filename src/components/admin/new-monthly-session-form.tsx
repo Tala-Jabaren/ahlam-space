@@ -3,10 +3,9 @@
 import { useState } from 'react'
 import MonthlySessionForm from './monthly-session-form'
 
-// Lets Ahlam add next month's session with no code change: the content
-// component above always edits the soonest upcoming (or most recent past)
-// monthly_sessions row - this opens a second, blank form to create the next
-// one without touching that row.
+// Lets Ahlam add a new monthly session with no code change - sessions are
+// listed as their own cards (monthly-sessions-content.tsx), so this is just
+// a blank form, independent of any existing session.
 export default function NewMonthlySessionForm() {
   const [open, setOpen] = useState(false)
 
@@ -17,7 +16,7 @@ export default function NewMonthlySessionForm() {
         onClick={() => setOpen(true)}
         className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#617A55]/30 px-4 text-sm font-semibold text-[#617A55] transition hover:bg-[#D6E2B6]/40"
       >
-        + أضيفي جلسة الشهر القادم
+        + أضيفي جلسة شهرية جديدة
       </button>
     )
   }

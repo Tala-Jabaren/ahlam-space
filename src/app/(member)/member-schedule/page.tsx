@@ -5,12 +5,12 @@ import { getT } from '@/i18n/get-t'
 import { I18nProvider } from '@/i18n/i18n-context'
 import ClassWeekSections from '@/components/classes/class-week-sections'
 import ClassWeekRefresh from '@/components/classes/class-week-refresh'
-import MonthlySessionView from '@/components/classes/monthly-session-view'
+import MonthlySessionsGrid from '@/components/classes/monthly-session-view'
 import type { ClassSession } from '@/components/classes/types'
 import { classCardData, loadClassBookings, sessionStart } from '@/lib/class-cards'
 import { CLASS_SCHEDULE_ZONE, getScheduleWindow, groupClassWeeks, resolveScheduleWeek, sessionsInWindow } from '@/lib/class-schedule-weeks'
 import { PACKAGES_ENABLED } from '@/lib/feature-flags'
-import { loadMonthlySessionView } from '@/lib/monthly-session'
+import { loadMonthlySessionsView } from '@/lib/monthly-session'
 import { loadPackagePurchases, type PackagePurchaseSummary } from '@/lib/package-purchases'
 import PackagesGrid from './packages-grid'
 import type { PackageCardData } from './package-card'
@@ -36,13 +36,13 @@ export default async function MemberSchedulePage({ searchParams }: {
   // cheap query pair instead of being tangled into the schedule/packages
   // fetch below.
   if (activeView === 'monthly') {
-    const { session: monthlySession, booking: monthlyBooking } = await loadMonthlySessionView(supabase, user.id)
+    const { sessions: monthlySessions, bookings: monthlyBookings } = await loadMonthlySessionsView(supabase, user.id)
     return <I18nProvider locale={locale} dictionary={t}>
       <div dir={dir}>
         <main className="px-4 pb-8 pt-3 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl">
             <ScheduleTabs active="monthly" viewToggleLabel={t.classes.viewToggleLabel} singleSessionLabel={t.classes.singleSessionView} packagesLabel={t.classes.packagesView} />
-            <MonthlySessionView session={monthlySession} booking={monthlyBooking} isAuthenticated={Boolean(user)} />
+            <MonthlySessionsGrid sessions={monthlySessions} bookings={monthlyBookings} isAuthenticated={Boolean(user)} />
           </div>
         </main>
       </div>
@@ -198,7 +198,7 @@ function ScheduleTabs({
         </Link>
       )}
       <Link href="/member-schedule?view=monthly" aria-current={active === 'monthly' ? 'page' : undefined} className={tabClass(active === 'monthly')}>
-        الجلسة الشهرية
+        جلسات شهرية
       </Link>
     </nav>
   )
