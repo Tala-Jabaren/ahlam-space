@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { CalendarDays, Clock, MapPin, Wallet } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { loginHref } from '@/lib/login-redirect'
 import PaymentConfirmationBlock from '@/components/payment-confirmation-block'
@@ -49,10 +50,15 @@ function errorMessageFor(raw: string) {
   return ERROR_MESSAGES[raw] ?? 'حدث خطأ، حاولي مرة أخرى.'
 }
 
-function formatDateTime(iso: string) {
+function formatDate(iso: string) {
   return new Intl.DateTimeFormat('ar', {
-    weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    timeZone: 'Asia/Hebron',
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Hebron',
+  }).format(new Date(iso))
+}
+
+function formatTime(iso: string) {
+  return new Intl.DateTimeFormat('ar', {
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Hebron',
   }).format(new Date(iso))
 }
 
@@ -61,12 +67,49 @@ function formatPrice(value: number | null) {
   return `${new Intl.NumberFormat('ar').format(value)} ₪`
 }
 
-export default function MonthlySessionView({
+// A grid of session cards - one per published upcoming monthly session -
+// same visual language as the Classes cards grid (src/components/classes/
+// class-card.tsx): bordered white card, rounded corners, a meta row with
+// icons, a status badge + primary action in the footer. Each card carries
+// its own booking state independently, since a member can hold an active
+// booking on more than one monthly session at a time.
+export default function MonthlySessionsGrid({
+  sessions,
+  bookings,
+  isAuthenticated,
+}: {
+  sessions: MonthlySessionSummary[]
+  bookings: Map<string, MonthlySessionBookingSummary>
+  isAuthenticated: boolean
+}) {
+  if (sessions.length === 0) {
+    return (
+      <div className="rounded-[1.75rem] bg-[#C7D6E8]/55 p-8 text-[#4f5d49]">
+        لا توجد جلسات شهرية متاحة حاليًا.
+      </div>
+    )
+  }
+
+  return (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {sessions.map((session) => (
+        <MonthlySessionCard
+          key={session.id}
+          session={session}
+          booking={bookings.get(session.id) ?? null}
+          isAuthenticated={isAuthenticated}
+        />
+      ))}
+    </div>
+  )
+}
+
+function MonthlySessionCard({
   session,
   booking: initialBooking,
   isAuthenticated,
 }: {
-  session: MonthlySessionSummary | null
+  session: MonthlySessionSummary
   booking: MonthlySessionBookingSummary | null
   isAuthenticated: boolean
 }) {
@@ -78,14 +121,6 @@ export default function MonthlySessionView({
   const [zoomLink, setZoomLink] = useState<string | null>(null)
   const [zoomBusy, setZoomBusy] = useState(false)
 
-  if (!session) {
-    return (
-      <div className="rounded-[1.75rem] bg-[#C7D6E8]/55 p-8 text-[#4f5d49]">
-        لا توجد جلسة شهرية متاحة حاليًا.
-      </div>
-    )
-  }
-
   const deadlinePassed = session.registrationDeadline ? new Date(session.registrationDeadline) <= new Date() : false
   const sessionStarted = new Date(session.startsAt) <= new Date()
   const inPersonFull = session.inPersonCapacity !== null && session.inPersonBookedCount >= session.inPersonCapacity
@@ -95,7 +130,7 @@ export default function MonthlySessionView({
 
   async function handleBook() {
     if (!isAuthenticated) {
-      router.push(loginHref(`/classes?view=monthly`))
+      router.push(loginHref('/classes?view=monthly'))
       return
     }
     setBusy(true)
@@ -182,33 +217,59 @@ export default function MonthlySessionView({
 
   const canCancel = booking && booking.status !== 'cancelled' && booking.paymentStatus !== 'paid'
     && new Date(session.startsAt).getTime() - new Date().getTime() > 12 * 60 * 60 * 1000
+  const confirmed = booking?.status === 'confirmed' && booking.paymentStatus === 'paid'
 
   return (
-    <div className="mx-auto max-w-2xl rounded-[1.75rem] bg-[#F7F6F0] p-6 sm:p-8">
-      <h2 className="font-serif text-2xl text-[#25311f]">{session.title}</h2>
-      {session.description && <p className="mt-2 text-[15px] leading-7 text-[#4f5d49]">{session.description}</p>}
-      <dl className="mt-4 grid gap-2 text-sm text-[#4f5d49] sm:grid-cols-2">
-        <div><dt className="font-semibold">الموعد</dt><dd>{formatDateTime(session.startsAt)}</dd></div>
-        {session.inPersonLocation && <div><dt className="font-semibold">الموقع</dt><dd>{session.inPersonLocation}</dd></div>}
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#617A55]/10 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-6">
+      <p className="text-xs font-semibold text-[#55684A]">جلسة شهرية</p>
+      <h2 className="mt-1 break-words font-serif text-2xl leading-tight text-[#25311f]">{session.title}</h2>
+      {session.description && (
+        <p className="mt-2 text-sm leading-6 text-[#4f5d49]">{session.description}</p>
+      )}
+
+      <dl className="mt-4 grid gap-2 rounded-lg bg-[#F7F6F0] p-3 text-[13px] leading-6 text-[#4f5d49]">
+        <div className="flex items-center gap-2"><dt className="sr-only">التاريخ</dt><dd className="flex items-center gap-2"><CalendarDays size={16} aria-hidden="true" className="shrink-0 text-[#55684A]" />{formatDate(session.startsAt)}</dd></div>
+        <div className="flex items-center gap-2"><dt className="sr-only">الوقت</dt><dd className="flex items-center gap-2"><Clock size={16} aria-hidden="true" className="shrink-0 text-[#55684A]" /><bdi dir="ltr">{formatTime(session.startsAt)}</bdi></dd></div>
+        {session.inPersonLocation && (
+          <div className="flex items-center gap-2"><dt className="sr-only">الموقع</dt><dd className="flex items-center gap-2"><MapPin size={16} aria-hidden="true" className="shrink-0 text-[#55684A]" />{session.inPersonLocation}</dd></div>
+        )}
+        {(session.priceInPerson !== null || session.priceZoom !== null) && (
+          <div className="flex items-center gap-2"><dt className="sr-only">السعر</dt><dd className="flex flex-wrap items-center gap-x-3 gap-y-1"><Wallet size={16} aria-hidden="true" className="shrink-0 text-[#55684A]" />
+            {session.priceInPerson !== null && <span>حضوري: <bdi className="font-semibold text-[#25311f]">{formatPrice(session.priceInPerson)}</bdi></span>}
+            {session.priceZoom !== null && <span>زوم: <bdi className="font-semibold text-[#25311f]">{formatPrice(session.priceZoom)}</bdi></span>}
+          </dd></div>
+        )}
       </dl>
 
+      {!sessionStarted && session.registrationDeadline && !deadlinePassed && (
+        <p className="mt-3 text-xs text-[#4f5d49]">آخر موعد للتسجيل: {formatDate(session.registrationDeadline)} - {formatTime(session.registrationDeadline)}</p>
+      )}
+
       {!booking && (
-        <div className="mt-6 space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className={`flex cursor-pointer flex-col gap-1 rounded-lg border p-4 ${mode === 'in_person' ? 'border-[#617A55] bg-[#D6E2B6]/40' : 'border-[#617A55]/25'}`}>
+        <div className="mt-4 space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className={`flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-sm ${mode === 'in_person' ? 'border-[#617A55] bg-[#D6E2B6]/40' : 'border-[#617A55]/25'}`}>
               <span className="flex items-center gap-2 font-semibold text-[#25311f]">
-                <input type="radio" name="mode" checked={mode === 'in_person'} onChange={() => setMode('in_person')} disabled={inPersonFull} />
+                <input type="radio" name={`mode-${sessionId}`} checked={mode === 'in_person'} onChange={() => setMode('in_person')} disabled={inPersonFull} />
                 حضوري
               </span>
-              <span className="text-sm text-[#4f5d49]">{formatPrice(session.priceInPerson) ?? 'غير متوفر'}</span>
+              <span className="text-[#4f5d49]">
+                {session.inPersonCapacity !== null && (
+                  <span className="block">متبقي: {Math.max(session.inPersonCapacity - session.inPersonBookedCount, 0)}</span>
+                )}
+              </span>
               {inPersonFull && <span className="text-xs text-red-700">لا يوجد مقعد متاح</span>}
             </label>
-            <label className={`flex cursor-pointer flex-col gap-1 rounded-lg border p-4 ${mode === 'zoom' ? 'border-[#617A55] bg-[#D6E2B6]/40' : 'border-[#617A55]/25'}`}>
+            <label className={`flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-sm ${mode === 'zoom' ? 'border-[#617A55] bg-[#D6E2B6]/40' : 'border-[#617A55]/25'}`}>
               <span className="flex items-center gap-2 font-semibold text-[#25311f]">
-                <input type="radio" name="mode" checked={mode === 'zoom'} onChange={() => setMode('zoom')} disabled={zoomFull} />
+                <input type="radio" name={`mode-${sessionId}`} checked={mode === 'zoom'} onChange={() => setMode('zoom')} disabled={zoomFull} />
                 عبر زوم
               </span>
-              <span className="text-sm text-[#4f5d49]">{formatPrice(session.priceZoom) ?? 'غير متوفر'}</span>
+              <span className="text-[#4f5d49]">
+                {session.zoomCapacity !== null && (
+                  <span className="block">متبقي: {Math.max(session.zoomCapacity - session.zoomBookedCount, 0)}</span>
+                )}
+              </span>
               {zoomFull && <span className="text-xs text-red-700">لا يوجد مقعد متاح</span>}
             </label>
           </div>
@@ -216,28 +277,36 @@ export default function MonthlySessionView({
             type="button"
             onClick={handleBook}
             disabled={busy || !canStillRegister || (mode === 'in_person' ? inPersonFull : zoomFull)}
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#617A55] px-6 text-sm font-semibold text-white transition hover:bg-[#4f6446] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#617A55] px-6 text-sm font-semibold text-white transition hover:bg-[#4f6446] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? 'جارٍ الحجز...' : 'احجزي مكانك'}
           </button>
-          {!canStillRegister && (
+          {!canStillRegister && !booking && (
             <p className="text-sm text-red-700">{sessionStarted ? 'بدأت هذه الجلسة بالفعل.' : 'انتهت مهلة التسجيل لهذه الجلسة.'}</p>
           )}
         </div>
       )}
 
+      {booking && (
+        <div className="mt-4 border-t border-[#617A55]/15 pt-4">
+          <span className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold ${confirmed ? 'bg-[#D6E2B6]' : 'bg-[#C7D6E8]/65'}`}>
+            {confirmed ? 'تم تأكيد الحجز' : booking.status === 'cancelled' ? 'تم إلغاء الحجز' : 'الحجز قيد الانتظار'}
+          </span>
+        </div>
+      )}
+
       {booking && booking.status !== 'cancelled' && booking.paymentStatus !== 'paid' && (
-        <div className="mt-6">
+        <div className="mt-3">
           <PaymentConfirmationBlock amount={booking.amount} reference={booking.reference} />
         </div>
       )}
 
-      {booking && booking.status === 'confirmed' && booking.paymentStatus === 'paid' && (
-        <div className="mt-6 rounded-lg border border-[#617A55]/20 bg-[#D6E2B6]/35 p-5 text-sm leading-7 text-[#25311f]">
-          <p className="font-semibold">تم تأكيد حجزك {booking.attendanceMode === 'zoom' ? 'عبر زوم' : 'الحضوري'}.</p>
-          {booking.attendanceMode === 'zoom' ? (
+      {confirmed && (
+        <div className="mt-3 rounded-lg border border-[#617A55]/20 bg-[#D6E2B6]/35 p-4 text-sm leading-7 text-[#25311f]">
+          <p className="font-semibold">حجزك {booking!.attendanceMode === 'zoom' ? 'عبر زوم' : 'الحضوري'} مؤكد.</p>
+          {booking!.attendanceMode === 'zoom' ? (
             zoomLink ? (
-              <p className="mt-2"><a href={zoomLink} className="text-[#617A55] underline break-all">{zoomLink}</a></p>
+              <p className="mt-2 break-all"><a href={zoomLink} className="text-[#617A55] underline">{zoomLink}</a></p>
             ) : (
               <button type="button" onClick={handleRevealZoomLink} disabled={zoomBusy} className="mt-2 inline-flex min-h-10 items-center rounded-full border border-[#617A55]/30 px-4 text-sm font-medium text-[#617A55] hover:bg-[#617A55]/10 disabled:opacity-50">
                 {zoomBusy ? 'جارٍ التحميل...' : 'إظهار رابط زوم'}
@@ -250,12 +319,12 @@ export default function MonthlySessionView({
       )}
 
       {canCancel && (
-        <button type="button" onClick={handleCancel} disabled={busy} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-[#617A55]/35 px-6 text-sm font-semibold text-[#617A55] transition hover:bg-[#D6E2B6]/70 disabled:opacity-50">
+        <button type="button" onClick={handleCancel} disabled={busy} className="mt-3 inline-flex min-h-10 items-center justify-center rounded-full border border-[#617A55]/35 px-5 text-sm font-semibold text-[#617A55] transition hover:bg-[#D6E2B6]/70 disabled:opacity-50">
           إلغاء الحجز
         </button>
       )}
 
-      {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
-    </div>
+      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+    </article>
   )
 }

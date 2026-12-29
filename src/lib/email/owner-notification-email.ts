@@ -25,7 +25,7 @@ const SUBJECT_LABELS: Record<OwnerNotificationEventKind, string> = {
   course_purchase: 'شراء كورس',
   trip_application: 'طلب مشوار جديد',
   package_purchase: 'شراء باقة',
-  monthly_session_booking: 'حجز الجلسة الشهرية',
+  monthly_session_booking: 'حجز جلسة شهرية',
 }
 
 const KIND_LABELS: Record<OwnerNotificationEventKind, string> = {
@@ -35,7 +35,7 @@ const KIND_LABELS: Record<OwnerNotificationEventKind, string> = {
   course_purchase: 'شراء محاضرة',
   trip_application: 'طلب مشاركة بمشوار',
   package_purchase: 'شراء باقة حصص',
-  monthly_session_booking: 'حجز الجلسة الشهرية',
+  monthly_session_booking: 'حجز جلسة شهرية',
 }
 
 // "pending" means two different things depending on the event kind, so the

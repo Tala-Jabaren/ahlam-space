@@ -103,7 +103,7 @@ export async function loadNotificationEvent(
       refId: row.ref_id,
       customerName: profile?.full_name ?? null,
       customerPhone: profile?.phone ?? null,
-      details: `${session?.title ?? 'الجلسة الشهرية'} - ${modeLabel} - ${dateLabel}`,
+      details: `${session?.title ?? 'جلسة شهرية'} - ${modeLabel} - ${dateLabel}`,
       amount: booking.amount,
       reference: booking.reference,
       status: booking.status,
