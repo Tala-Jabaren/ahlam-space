@@ -11,6 +11,7 @@ const sections: Record<AdminSection, { title: string; href: string; tabs: { id: 
     { id: 'sessions', label: 'المواعيد' }, { id: 'types', label: 'أنواع الحصص' },
     ...(PACKAGES_ENABLED ? [{ id: 'packages', label: 'الباقات', kind: 'package_purchase' as const }] : []),
     { id: 'payments', label: 'الدفعات', kind: 'booking' },
+    { id: 'monthly', label: 'الجلسة الشهرية', kind: 'monthly_session_booking' },
   ] },
   courses: { title: 'المحاضرات والتأملات', href: '/admin/courses', tabs: [
     { id: 'content', label: 'المحتوى' }, { id: 'payments', label: 'الدفعات', kind: 'course_purchase' },

@@ -6,7 +6,7 @@ import { formatPreferredSlot } from './private-session-preferences'
 
 export type NotificationQueueRow = {
   id: string
-  kind: 'booking' | 'session_request' | 'order' | 'course_purchase' | 'trip_application' | 'package_purchase'
+  kind: 'booking' | 'session_request' | 'order' | 'course_purchase' | 'trip_application' | 'package_purchase' | 'monthly_session_booking'
   ref_id: string
 }
 
@@ -68,6 +68,43 @@ export async function loadNotificationEvent(
       customerPhone: profile?.phone ?? null,
       details: `${klass?.name ?? 'حصة'} - ${sessionLabel}`,
       amount: klass?.price ?? null,
+      reference: booking.reference,
+      status: booking.status,
+    }
+  }
+
+  if (row.kind === 'monthly_session_booking') {
+    const { data: booking } = await supabase
+      .from('monthly_session_bookings')
+      .select('user_id, status, attendance_mode, amount, reference, session_id')
+      .eq('id', row.ref_id)
+      .maybeSingle()
+    if (!booking || booking.status === 'cancelled') return null
+
+    const { data: session } = await supabase
+      .from('monthly_sessions')
+      .select('title, starts_at')
+      .eq('id', booking.session_id)
+      .maybeSingle()
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('full_name, phone')
+      .eq('id', booking.user_id)
+      .maybeSingle()
+
+    const modeLabel = booking.attendance_mode === 'zoom' ? 'عبر زوم' : 'حضوري'
+    const dateLabel = session
+      ? new Intl.DateTimeFormat('ar', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Hebron' }).format(new Date(session.starts_at))
+      : 'غير متوفر'
+
+    return {
+      kind: 'monthly_session_booking',
+      refId: row.ref_id,
+      customerName: profile?.full_name ?? null,
+      customerPhone: profile?.phone ?? null,
+      details: `${session?.title ?? 'الجلسة الشهرية'} - ${modeLabel} - ${dateLabel}`,
+      amount: booking.amount,
       reference: booking.reference,
       status: booking.status,
     }
