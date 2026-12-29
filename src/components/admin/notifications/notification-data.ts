@@ -6,7 +6,7 @@ import { notificationKinds, type AdminNotificationCounts, type AdminNotification
 
 export const getAdminNotificationCounts = cache(async () => {
   await getAdminSession()
-  const counts: AdminNotificationCounts = { booking: 0, session_request: 0, course_purchase: 0, order: 0, trip_application: 0, package_purchase: 0 }
+  const counts: AdminNotificationCounts = { booking: 0, session_request: 0, course_purchase: 0, order: 0, trip_application: 0, package_purchase: 0, monthly_session_booking: 0 }
   // Queue RLS deliberately denies ALL authenticated access, including admins.
   // Keep it unchanged: service-role access is server-only, AFTER the role check.
   // Missing migration/config/network must never prevent the admin from working.

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import type { Tables } from '@/types/database'
@@ -11,6 +12,7 @@ import { PACKAGES_ENABLED } from '@/lib/feature-flags'
 import ClassesBanner from '@/components/classes/classes-banner'
 import ClassesGrid from '@/components/classes/classes-grid'
 import ClassWeekRefresh from '@/components/classes/class-week-refresh'
+import MonthlySessionView, { type MonthlySessionBookingSummary, type MonthlySessionSummary } from '@/components/classes/monthly-session-view'
 import type { ClassSession } from '@/components/classes/types'
 import { classCardData, loadClassBookings, sessionStart } from '@/lib/class-cards'
 import { CLASS_SCHEDULE_ZONE, getScheduleWindow, groupClassWeeks, isUpcomingSession, resolveScheduleWeek } from '@/lib/class-schedule-weeks'
@@ -25,16 +27,92 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type ScheduleRow = ClassSession
 
+async function loadMonthlySessionView(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string | undefined
+) {
+  const { data: session } = await supabase
+    .from('monthly_sessions')
+    .select('id, title, description, starts_at, in_person_location, price_in_person, price_zoom, in_person_capacity, zoom_capacity, in_person_booked_count, zoom_booked_count, registration_deadline')
+    .eq('is_published', true)
+    .gt('starts_at', new Date().toISOString())
+    .order('starts_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+
+  if (!session) return { session: null, booking: null }
+
+  const summary: MonthlySessionSummary = {
+    id: session.id,
+    title: session.title,
+    description: session.description,
+    startsAt: session.starts_at,
+    inPersonLocation: session.in_person_location,
+    priceInPerson: session.price_in_person,
+    priceZoom: session.price_zoom,
+    inPersonCapacity: session.in_person_capacity,
+    zoomCapacity: session.zoom_capacity,
+    inPersonBookedCount: session.in_person_booked_count,
+    zoomBookedCount: session.zoom_booked_count,
+    registrationDeadline: session.registration_deadline,
+  }
+
+  if (!userId) return { session: summary, booking: null }
+
+  const { data: bookingRow } = await supabase
+    .from('monthly_session_bookings')
+    .select('id, attendance_mode, status, payment_status, amount, reference')
+    .eq('session_id', session.id)
+    .eq('user_id', userId)
+    .neq('status', 'cancelled')
+    .maybeSingle()
+    .returns<{
+      id: string
+      attendance_mode: 'in_person' | 'zoom'
+      status: 'pending' | 'confirmed' | 'cancelled'
+      payment_status: 'pending' | 'paid'
+      amount: number
+      reference: string | null
+    }>()
+
+  const booking: MonthlySessionBookingSummary | null = bookingRow
+    ? {
+        id: bookingRow.id,
+        attendanceMode: bookingRow.attendance_mode,
+        status: bookingRow.status,
+        paymentStatus: bookingRow.payment_status,
+        amount: bookingRow.amount,
+        reference: bookingRow.reference,
+      }
+    : null
+
+  return { session: summary, booking }
+}
+
 export default async function ClassesPage({ searchParams }: {
-  searchParams: Promise<{ book?: string }>
+  searchParams: Promise<{ book?: string; view?: string }>
 }) {
-  const { book: requestedSessionId } = await searchParams
+  const { book: requestedSessionId, view } = await searchParams
   const supabase = await createClient()
   const { t, locale, dir } = await getT()
   const { data: { user } } = await supabase.auth.getUser()
   // Browsing/booking classes now requires an account - guests are sent to
   // log in first, then land back here via returnTo.
   if (!user) redirect(loginHref('/classes'))
+
+  if (view === 'monthly') {
+    const { session: monthlySession, booking: monthlyBooking } = await loadMonthlySessionView(supabase, user.id)
+    return <div dir={dir}>
+      <ClassesBanner title={t.classes.heading} tagline={t.classes.tagline} />
+      <div className="px-5 py-16 sm:px-8 lg:px-10">
+        <section className="mx-auto max-w-7xl">
+          <MonthlySessionTabs active="monthly" />
+          <MonthlySessionView session={monthlySession} booking={monthlyBooking} isAuthenticated={Boolean(user)} />
+        </section>
+      </div>
+    </div>
+  }
+
   const now = new Date()
   const schedule = getScheduleWindow(now)
   const [
@@ -86,6 +164,7 @@ export default async function ClassesPage({ searchParams }: {
     <ClassesBanner title={t.classes.heading} tagline={t.classes.tagline} />
     <div className="px-5 py-16 sm:px-8 lg:px-10">
       <section className="mx-auto max-w-7xl">
+        <MonthlySessionTabs active="classes" />
         <div id="sessions-list">
           {refreshAt && !sessionsError && <ClassWeekRefresh at={refreshAt} />}
           {!classes || classes.length === 0 ? (
@@ -97,4 +176,29 @@ export default async function ClassesPage({ searchParams }: {
       </section>
     </div>
   </div>
+}
+
+// Same nav/tab styling convention as /member-schedule's "باقات" tab
+// switcher (src/app/(member)/member-schedule/page.tsx) - a two-column
+// pill nav, plain <Link>s (view is a query param, not client state) so
+// this works with no JavaScript too.
+function MonthlySessionTabs({ active }: { active: 'classes' | 'monthly' }) {
+  return (
+    <nav className="mx-auto mb-5 grid grid-cols-2 gap-2 rounded-lg bg-[#C7D6E8]/25 p-1.5 sm:max-w-xl" aria-label="طريقة عرض الحصص">
+      <Link
+        href="/classes"
+        aria-current={active === 'classes' ? 'page' : undefined}
+        className={`flex min-h-12 items-center justify-center rounded-lg px-4 text-sm font-semibold transition motion-reduce:transition-none ${active === 'classes' ? 'bg-[#617A55] text-[#F7F6F0] shadow-sm' : 'hover:bg-[#D6E2B6]/60'}`}
+      >
+        الحصص
+      </Link>
+      <Link
+        href="/classes?view=monthly"
+        aria-current={active === 'monthly' ? 'page' : undefined}
+        className={`flex min-h-12 items-center justify-center rounded-lg px-4 text-sm font-semibold transition motion-reduce:transition-none ${active === 'monthly' ? 'bg-[#617A55] text-[#F7F6F0] shadow-sm' : 'hover:bg-[#D6E2B6]/60'}`}
+      >
+        الجلسة الشهرية
+      </Link>
+    </nav>
+  )
 }

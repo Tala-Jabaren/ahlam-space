@@ -29,7 +29,67 @@ type BookingRow = {
   } | null
 }
 
+type MonthlySessionBookingRow = {
+  id: string
+  status: string
+  payment_status: string
+  reference: string | null
+  amount: number
+  attendance_mode: string
+  monthly_sessions: {
+    title: string
+    starts_at: string
+    in_person_location: string | null
+  } | null
+}
+
 type BookingsView = 'upcoming' | 'past'
+
+const MONTHLY_SESSION_ZONE = 'Asia/Hebron'
+
+function isUpcomingMonthlySessionBooking(
+  booking: MonthlySessionBookingRow,
+  now: Date
+) {
+  const startsAt = booking.monthly_sessions?.starts_at
+  if (!startsAt) return false
+
+  return new Date(startsAt) >= now && booking.status !== 'cancelled'
+}
+
+function formatMonthlySessionDateTime(startsAt: string) {
+  const value = new Date(startsAt)
+
+  return {
+    date: new Intl.DateTimeFormat('ar', {
+      day: 'numeric',
+      month: 'long',
+      timeZone: MONTHLY_SESSION_ZONE,
+    }).format(value),
+    time: new Intl.DateTimeFormat('ar', {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: MONTHLY_SESSION_ZONE,
+    }).format(value),
+  }
+}
+
+function monthlySessionStatusLabel(status: string) {
+  if (status === 'confirmed') return 'تم تأكيد الحجز'
+  if (status === 'pending') return 'الحجز قيد الانتظار'
+  if (status === 'cancelled') return 'تم إلغاء الحجز'
+  return status
+}
+
+function monthlySessionPaymentStatusLabel(status: string) {
+  if (status === 'paid') return 'مدفوع'
+  if (status === 'pending') return 'بانتظار الدفع'
+  return status
+}
+
+function monthlySessionModeLabel(mode: string) {
+  return mode === 'zoom' ? 'عبر زوم' : 'حضوري'
+}
 
 const categoryImages: Record<string, string> = {
   yoga: '/member/yoga-class.png',
@@ -110,6 +170,22 @@ export default async function MyBookingsPage({
     console.error('Failed to load bookings:', error.message)
   }
 
+  const { data: monthlySessionBookings, error: monthlySessionError } =
+    await supabase
+      .from('monthly_session_bookings')
+      .select(
+        'id, status, payment_status, reference, amount, attendance_mode, monthly_sessions(title, starts_at, in_person_location)'
+      )
+      .eq('user_id', user.id)
+      .returns<MonthlySessionBookingRow[]>()
+
+  if (monthlySessionError) {
+    console.error(
+      'Failed to load monthly session bookings:',
+      monthlySessionError.message
+    )
+  }
+
   const now = new Date()
   const today = now.toISOString().slice(0, 10)
   const upcomingBookings = (bookings ?? []).filter((booking) =>
@@ -120,6 +196,13 @@ export default async function MyBookingsPage({
   )
   const visibleBookings =
     activeView === 'upcoming' ? upcomingBookings : pastBookings
+
+  const visibleMonthlySessionBookings = (monthlySessionBookings ?? []).filter(
+    (booking) =>
+      activeView === 'upcoming'
+        ? isUpcomingMonthlySessionBooking(booking, now)
+        : !isUpcomingMonthlySessionBooking(booking, now)
+  )
 
   return (
     <main className="px-4 py-8 text-[#617A55] sm:px-6 lg:px-8" dir="rtl">
@@ -180,7 +263,98 @@ export default async function MyBookingsPage({
           </div>
         )}
 
-        {!error && visibleBookings.length === 0 && (
+        {visibleMonthlySessionBookings.length > 0 && (
+          <div className="mt-7 grid gap-5">
+            {visibleMonthlySessionBookings.map((booking) => {
+              const session = booking.monthly_sessions
+              const dateTime = session
+                ? formatMonthlySessionDateTime(session.starts_at)
+                : null
+
+              return (
+                <article
+                  key={booking.id}
+                  className="overflow-hidden rounded-lg border border-[#617A55]/10 bg-[#F7F6F0] p-5 shadow-sm sm:p-6"
+                >
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <span className="inline-flex min-h-7 items-center rounded-full bg-[#D6E2B6]/70 px-3 text-xs font-semibold">
+                        الجلسة الشهرية
+                      </span>
+                      <h2 className="mt-2 break-words font-serif text-2xl leading-tight sm:text-3xl">
+                        {session?.title ?? 'الجلسة الشهرية'}
+                      </h2>
+                    </div>
+
+                    <span
+                      className={`inline-flex min-h-10 shrink-0 items-center self-start rounded-full px-4 text-sm font-semibold ${
+                        booking.status === 'confirmed'
+                          ? 'bg-[#D6E2B6]/70'
+                          : 'bg-[#C7D6E8]/65'
+                      }`}
+                    >
+                      {monthlySessionStatusLabel(booking.status)}
+                    </span>
+                  </div>
+
+                  <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <dt aria-label="الوقت" className="text-lg">
+                        ◷
+                      </dt>
+                      <dd>{dateTime ? `${dateTime.date} - ${dateTime.time}` : '-'}</dd>
+                    </div>
+                    <div className="flex min-w-0 items-start gap-3">
+                      <dt aria-label="طريقة الحضور" className="text-lg">
+                        ⌖
+                      </dt>
+                      <dd className="min-w-0 break-words">
+                        {booking.attendance_mode === 'zoom'
+                          ? monthlySessionModeLabel('zoom')
+                          : session?.in_person_location ??
+                            monthlySessionModeLabel('in_person')}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="mt-5 flex flex-col gap-3 border-t border-[#617A55]/15 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                    <span
+                      className={`inline-flex min-h-11 items-center self-start rounded-full px-5 text-sm font-semibold ${
+                        booking.payment_status === 'paid'
+                          ? 'bg-[#617A55] text-[#F7F6F0]'
+                          : 'bg-[#C7D6E8] text-[#617A55]'
+                      }`}
+                    >
+                      {monthlySessionPaymentStatusLabel(booking.payment_status)}
+                    </span>
+
+                    <Link
+                      href="/classes?view=monthly"
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-[#617A55]/10 px-5 text-sm font-semibold text-[#617A55] transition hover:bg-[#617A55]/20"
+                    >
+                      إدارة الحجز
+                    </Link>
+                  </div>
+
+                  {booking.payment_status === 'pending' &&
+                    booking.reference &&
+                    booking.status !== 'cancelled' && (
+                      <div className="mt-5">
+                        <PaymentConfirmationBlock
+                          amount={booking.amount}
+                          reference={booking.reference}
+                        />
+                      </div>
+                    )}
+                </article>
+              )
+            })}
+          </div>
+        )}
+
+        {!error &&
+          visibleBookings.length === 0 &&
+          visibleMonthlySessionBookings.length === 0 && (
           <div className="mt-7 rounded-lg bg-[#C7D6E8]/40 p-8 text-center">
             <p className="font-serif text-2xl">
               {activeView === 'upcoming'
