@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { UploadError, publicUrlFor, uploadFileDirect } from '@/lib/admin-upload'
 
 const fieldStyle = 'mt-2 w-full min-w-0 rounded-lg border border-[#617A55]/25 bg-[#F7F6F0] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#617A55]'
 const buttonStyle = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#617A55] px-4 py-2 text-sm text-white disabled:opacity-50'
@@ -23,13 +24,14 @@ export type MonthlySessionFormValues = {
   registrationDeadlineDate: string
   registrationDeadlineTime: string
   isPublished: boolean
+  imageUrl: string
 }
 
 const emptyValues: MonthlySessionFormValues = {
   id: '', title: '', description: '', startsAtDate: '', startsAtTime: '',
   inPersonLocation: '', zoomLink: '', priceInPerson: '', priceZoom: '',
   inPersonCapacity: '', zoomCapacity: '', registrationDeadlineDate: '',
-  registrationDeadlineTime: '', isPublished: false,
+  registrationDeadlineTime: '', isPublished: false, imageUrl: '',
 }
 
 export default function MonthlySessionForm({
@@ -58,11 +60,27 @@ export default function MonthlySessionForm({
     setBusy(true)
     setMessage('')
     try {
+      // Generated up front (for a brand-new session only) so the image
+      // upload - which needs a session_id before the monthly_sessions row
+      // exists yet - and the row's own insert below share the same id,
+      // same pattern class/course/product creation use.
+      const isNew = !values.id
+      const sessionId = values.id || crypto.randomUUID()
+
+      let imageUrl = values.imageUrl
+      const form = new FormData(event.currentTarget)
+      const imageFile = form.get('image')
+      if (imageFile instanceof File && imageFile.size > 0) {
+        const uploaded = await uploadFileDirect('/admin/monthly-sessions/upload-cover', { session_id: sessionId }, imageFile, 'MONTHLY_SESSION_IMAGE_UPLOAD')
+        imageUrl = publicUrlFor(uploaded.bucket, uploaded.path)
+      }
+
       const response = await fetch('/admin/monthly-sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id: values.id || undefined,
+          id: sessionId,
+          isNew,
           title: values.title.trim(),
           description: values.description.trim(),
           startsAtDate: values.startsAtDate,
@@ -76,17 +94,21 @@ export default function MonthlySessionForm({
           registrationDeadlineDate: values.registrationDeadlineDate,
           registrationDeadlineTime: values.registrationDeadlineTime,
           isPublished: values.isPublished,
+          imageUrl,
         }),
       })
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(result?.error || 'تعذر الحفظ.')
       setFailed(false)
       setMessage('تم حفظ الجلسة.')
+      set('id', sessionId)
+      set('imageUrl', imageUrl)
       router.refresh()
       onDone?.()
     } catch (error) {
       setFailed(true)
-      setMessage(error instanceof Error ? error.message : 'تعذر حفظ الجلسة. حاولي مجددًا.')
+      const serverMessage = error instanceof UploadError ? error.serverMessage : undefined
+      setMessage(serverMessage ?? (error instanceof Error ? error.message : 'تعذر حفظ الجلسة. حاولي مجددًا.'))
     } finally {
       setBusy(false)
     }
@@ -100,6 +122,17 @@ export default function MonthlySessionForm({
       <label className="text-sm sm:col-span-2">الوصف (اختياري)
         <textarea value={values.description} onChange={(e) => set('description', e.target.value)} rows={3} maxLength={2000} className={fieldStyle} />
       </label>
+      <label className="text-sm sm:col-span-2">صورة الجلسة (تظهر في بطاقتها للعضوة)
+        <input name="image" type="file" accept="image/png,image/jpeg,image/webp" className={fieldStyle} />
+        <span className="mt-1 block text-xs text-[#617A55]/70">JPG أو PNG أو WebP، حتى 5 ميغابايت. اختيار صورة جديدة يستبدل الحالية.</span>
+      </label>
+      {values.imageUrl && (
+        <div className="sm:col-span-2 flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={values.imageUrl} alt="" className="h-20 w-28 rounded-lg object-cover" />
+          <button type="button" onClick={() => set('imageUrl', '')} className="rounded-lg border border-[#617A55]/25 px-3 py-1.5 text-xs">إزالة الصورة الحالية</button>
+        </div>
+      )}
       <label className="text-sm">تاريخ الجلسة
         <input required type="date" value={values.startsAtDate} onChange={(e) => set('startsAtDate', e.target.value)} className={fieldStyle} />
       </label>

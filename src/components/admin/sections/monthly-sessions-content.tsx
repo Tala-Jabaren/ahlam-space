@@ -24,6 +24,7 @@ type SessionRow = {
   registration_deadline: string | null
   is_published: boolean
   created_at: string
+  image_url: string | null
 }
 
 type BookingRow = {
@@ -93,7 +94,7 @@ export default async function MonthlySessionsContent({
   // ever read for the admin screen, never a browser-side query.
   const { data: sessionRows, error: sessionsError } = await admin
     .from('monthly_sessions')
-    .select('id, title, description, starts_at, in_person_location, zoom_link, price_in_person, price_zoom, in_person_capacity, zoom_capacity, in_person_booked_count, zoom_booked_count, registration_deadline, is_published, created_at')
+    .select('id, title, description, starts_at, in_person_location, zoom_link, price_in_person, price_zoom, in_person_capacity, zoom_capacity, in_person_booked_count, zoom_booked_count, registration_deadline, is_published, created_at, image_url')
     .order('starts_at', { ascending: false })
     .returns<SessionRow[]>()
 
@@ -230,6 +231,7 @@ function SessionCard({
     registrationDeadlineDate: deadline.date,
     registrationDeadlineTime: deadline.time,
     isPublished: session.is_published,
+    imageUrl: session.image_url ?? '',
   }
 
   return (
@@ -239,20 +241,26 @@ function SessionCard({
       className="group min-w-0 scroll-mt-20 rounded-xl border border-[#617A55]/15 bg-white open:shadow-sm"
     >
       <summary className="flex min-h-16 cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-start text-[#25311f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#617A55] sm:p-5 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="block break-words font-serif text-lg sm:text-xl">{session.title}</span>
-            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${session.is_published ? 'bg-[#D6E2B6]' : 'bg-[#C7D6E8]/60'}`}>
-              {session.is_published ? 'منشورة' : 'غير منشورة'}
+        <span className="flex min-w-0 items-center gap-3">
+          {session.image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={session.image_url} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" />
+          )}
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="block break-words font-serif text-lg sm:text-xl">{session.title}</span>
+              <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${session.is_published ? 'bg-[#D6E2B6]' : 'bg-[#C7D6E8]/60'}`}>
+                {session.is_published ? 'منشورة' : 'غير منشورة'}
+              </span>
+              {isPast && <span className="inline-flex rounded-full bg-[#C7D6E8]/45 px-2.5 py-0.5 text-xs font-medium">منتهية</span>}
             </span>
-            {isPast && <span className="inline-flex rounded-full bg-[#C7D6E8]/45 px-2.5 py-0.5 text-xs font-medium">منتهية</span>}
-          </span>
-          <span className="mt-1 block text-sm text-[#617A55]/80">{formatDateTime(session.starts_at)}</span>
-          <span className="mt-1 block text-xs text-[#617A55]/70">
-            حضوري {session.in_person_capacity !== null ? `${session.in_person_booked_count}/${session.in_person_capacity}` : session.in_person_booked_count}
-            {' · '}
-            زوم {session.zoom_capacity !== null ? `${session.zoom_booked_count}/${session.zoom_capacity}` : session.zoom_booked_count}
-            {bookings.length > 0 && ` · ${bookings.length} حجز`}
+            <span className="mt-1 block text-sm text-[#617A55]/80">{formatDateTime(session.starts_at)}</span>
+            <span className="mt-1 block text-xs text-[#617A55]/70">
+              حضوري {session.in_person_capacity !== null ? `${session.in_person_booked_count}/${session.in_person_capacity}` : session.in_person_booked_count}
+              {' · '}
+              زوم {session.zoom_capacity !== null ? `${session.zoom_booked_count}/${session.zoom_capacity}` : session.zoom_booked_count}
+              {bookings.length > 0 && ` · ${bookings.length} حجز`}
+            </span>
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2 text-sm text-[#617A55]">

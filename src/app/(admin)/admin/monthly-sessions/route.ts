@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sessionStart } from '@/lib/class-cards'
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 // Create/update the (usually single) upcoming monthly_sessions row, always
 // through the service-role client - never a direct browser
 // supabase.from('monthly_sessions').insert()/.update() - because this is
@@ -46,7 +48,11 @@ export async function POST(request: Request) {
     }
 
     const input = body as Record<string, unknown>
-    const id = typeof input.id === 'string' && input.id ? input.id : null
+    const id = typeof input.id === 'string' && UUID_RE.test(input.id) ? input.id : null
+    // Set when the client pre-generated this id for a brand-new session (so
+    // a cover image could be uploaded under it before this row exists) -
+    // without this, a provided id would always be treated as "update".
+    const isNew = Boolean(input.isNew)
     const title = typeof input.title === 'string' ? input.title.trim() : ''
     const description =
       typeof input.description === 'string' ? input.description.trim() : ''
@@ -69,6 +75,7 @@ export async function POST(request: Request) {
         ? input.registrationDeadlineTime
         : ''
     const isPublished = Boolean(input.isPublished)
+    const imageUrl = typeof input.imageUrl === 'string' && input.imageUrl ? input.imageUrl : null
 
     const priceInPerson = toNullableNumber(input.priceInPerson)
     const priceZoom = toNullableNumber(input.priceZoom)
@@ -109,11 +116,12 @@ export async function POST(request: Request) {
         ? registrationDeadline.toISOString()
         : null,
       is_published: isPublished,
+      image_url: imageUrl,
     }
 
-    const result = id
+    const result = id && !isNew
       ? await admin.from('monthly_sessions').update(row).eq('id', id).select('id').single()
-      : await admin.from('monthly_sessions').insert(row).select('id').single()
+      : await admin.from('monthly_sessions').insert({ ...row, id: id ?? undefined }).select('id').single()
 
     if (result.error || !result.data) {
       return Response.json({ error: 'تعذر حفظ الجلسة. حاولي مجددًا.' }, { status: 502 })

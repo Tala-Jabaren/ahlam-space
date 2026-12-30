@@ -26,7 +26,7 @@ export async function loadMonthlySessionsView(
 ): Promise<{ sessions: MonthlySessionSummary[]; bookings: Map<string, MonthlySessionBookingSummary> }> {
   const { data: sessionRows } = await supabase
     .from('monthly_sessions')
-    .select('id, title, description, starts_at, in_person_location, price_in_person, price_zoom, in_person_capacity, zoom_capacity, in_person_booked_count, zoom_booked_count, registration_deadline')
+    .select('id, title, description, starts_at, in_person_location, price_in_person, price_zoom, in_person_capacity, zoom_capacity, in_person_booked_count, zoom_booked_count, registration_deadline, image_url')
     .eq('is_published', true)
     .gt('starts_at', new Date().toISOString())
     .order('starts_at', { ascending: true })
@@ -44,6 +44,7 @@ export async function loadMonthlySessionsView(
     inPersonBookedCount: session.in_person_booked_count,
     zoomBookedCount: session.zoom_booked_count,
     registrationDeadline: session.registration_deadline,
+    imageUrl: session.image_url,
   }))
 
   if (!userId || sessions.length === 0) return { sessions, bookings: new Map() }

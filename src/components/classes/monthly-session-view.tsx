@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, Clock, MapPin, Wallet } from 'lucide-react'
+import { CalendarDays, Clock, Leaf, MapPin, Wallet } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { loginHref } from '@/lib/login-redirect'
 import PaymentConfirmationBlock from '@/components/payment-confirmation-block'
@@ -20,6 +20,7 @@ export type MonthlySessionSummary = {
   inPersonBookedCount: number
   zoomBookedCount: number
   registrationDeadline: string | null
+  imageUrl: string | null
 }
 
 export type MonthlySessionBookingSummary = {
@@ -120,6 +121,7 @@ function MonthlySessionCard({
   const [error, setError] = useState<string | null>(null)
   const [zoomLink, setZoomLink] = useState<string | null>(null)
   const [zoomBusy, setZoomBusy] = useState(false)
+  const [imageFailed, setImageFailed] = useState(false)
 
   const deadlinePassed = session.registrationDeadline ? new Date(session.registrationDeadline) <= new Date() : false
   const sessionStarted = new Date(session.startsAt) <= new Date()
@@ -220,7 +222,18 @@ function MonthlySessionCard({
   const confirmed = booking?.status === 'confirmed' && booking.paymentStatus === 'paid'
 
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#617A55]/10 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-6">
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#617A55]/10 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+      <div className="relative aspect-[16/10] w-full shrink-0 bg-[#D6E2B6]/35">
+        {session.imageUrl && !imageFailed ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={session.imageUrl} alt="" className="absolute inset-0 size-full object-cover" onError={() => setImageFailed(true)} />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center text-[#617A55]/45" aria-hidden="true">
+            <Leaf size={38} strokeWidth={1.2} />
+          </div>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col p-5 sm:p-6">
       <p className="text-xs font-semibold text-[#55684A]">جلسة شهرية</p>
       <h2 className="mt-1 break-words font-serif text-2xl leading-tight text-[#25311f]">{session.title}</h2>
       {session.description && (
@@ -325,6 +338,7 @@ function MonthlySessionCard({
       )}
 
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+      </div>
     </article>
   )
 }
