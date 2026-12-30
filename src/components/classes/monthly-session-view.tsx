@@ -85,8 +85,8 @@ export default function MonthlySessionsGrid({
 }) {
   if (sessions.length === 0) {
     return (
-      <div className="rounded-[1.75rem] bg-[#C7D6E8]/55 p-8 text-[#4f5d49]">
-        لا توجد جلسات شهرية متاحة حاليًا.
+      <div className="rounded-[1.75rem] bg-[#C7D6E8]/55 p-8 text-center text-[#4f5d49]">
+        لا توجد جلسات شهرية حاليًا، ترقبي جلسات قريبًا!
       </div>
     )
   }
