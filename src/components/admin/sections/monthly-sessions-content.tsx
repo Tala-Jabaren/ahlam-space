@@ -7,6 +7,7 @@ import MonthlySessionForm from '@/components/admin/monthly-session-form'
 import NewMonthlySessionForm from '@/components/admin/new-monthly-session-form'
 import AdminConfirmMonthlySessionPaymentButton from '@/components/admin/admin-confirm-monthly-session-payment-button'
 import AdminCancelMonthlySessionBookingButton from '@/components/admin/admin-cancel-monthly-session-booking-button'
+import AdminDeleteButton from '@/components/admin/admin-delete-button'
 
 type SessionRow = {
   id: string
@@ -25,6 +26,7 @@ type SessionRow = {
   is_published: boolean
   created_at: string
   image_url: string | null
+  is_recurring: boolean
 }
 
 type BookingRow = {
@@ -94,7 +96,7 @@ export default async function MonthlySessionsContent({
   // ever read for the admin screen, never a browser-side query.
   const { data: sessionRows, error: sessionsError } = await admin
     .from('monthly_sessions')
-    .select('id, title, description, starts_at, in_person_location, zoom_link, price_in_person, price_zoom, in_person_capacity, zoom_capacity, in_person_booked_count, zoom_booked_count, registration_deadline, is_published, created_at, image_url')
+    .select('id, title, description, starts_at, in_person_location, zoom_link, price_in_person, price_zoom, in_person_capacity, zoom_capacity, in_person_booked_count, zoom_booked_count, registration_deadline, is_published, created_at, image_url, is_recurring')
     .order('starts_at', { ascending: false })
     .returns<SessionRow[]>()
 
@@ -232,6 +234,7 @@ function SessionCard({
     registrationDeadlineTime: deadline.time,
     isPublished: session.is_published,
     imageUrl: session.image_url ?? '',
+    isRecurring: session.is_recurring,
   }
 
   return (
@@ -253,6 +256,7 @@ function SessionCard({
                 {session.is_published ? 'منشورة' : 'غير منشورة'}
               </span>
               {isPast && <span className="inline-flex rounded-full bg-[#C7D6E8]/45 px-2.5 py-0.5 text-xs font-medium">منتهية</span>}
+              {session.is_recurring && <span className="inline-flex rounded-full bg-[#C7D6E8]/35 px-2.5 py-0.5 text-xs font-medium">تتكرر شهريًا</span>}
             </span>
             <span className="mt-1 block text-sm text-[#617A55]/80">{formatDateTime(session.starts_at)}</span>
             <span className="mt-1 block text-xs text-[#617A55]/70">
@@ -272,7 +276,10 @@ function SessionCard({
 
       <div className="min-w-0 space-y-6 border-t border-[#617A55]/10 p-4 sm:p-5">
         <div>
-          <h4 className="font-serif text-base text-[#25311f]">تعديل الجلسة</h4>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h4 className="font-serif text-base text-[#25311f]">تعديل الجلسة</h4>
+            <AdminDeleteButton kind="monthly_session" id={session.id} label={session.title} />
+          </div>
           <div className="mt-3">
             <MonthlySessionForm initialValues={editInitialValues} />
           </div>

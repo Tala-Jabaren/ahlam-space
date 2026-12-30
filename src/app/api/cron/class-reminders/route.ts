@@ -207,6 +207,15 @@ async function sendMonthlySessionReminders(
   return { claimed: reminders.length, sent, failed, error: false }
 }
 
+async function generateMonthlySessionRecurrences(supabase: ReturnType<typeof createAdminClient>) {
+  const { data, error } = await supabase.rpc('generate_due_monthly_session_recurrences')
+  if (error) {
+    console.error('class-reminders: generate_due_monthly_session_recurrences failed.')
+    return { generated: 0, error: true }
+  }
+  return { generated: (data ?? 0) as number, error: false }
+}
+
 // GET /api/cron/class-reminders[?dry=1]
 // Sends a reminder email REMINDER_HOURS before: a member's confirmed, paid
 // class booking starts, and an approved trip application's trip meeting
@@ -215,7 +224,11 @@ async function sendMonthlySessionReminders(
 // (24h) before a confirmed, paid Monthly Session booking - same "extend
 // the existing hourly cron" choice as the trip kind above, rather than a
 // fourth vercel.json entry. Never logs an email address, name, or phone
-// number - only counts.
+// number - only counts. Also generates next month's occurrence of any
+// recurring Monthly Session whose date has just passed (see
+// generate_due_monthly_session_recurrences) - unrelated to email, so it
+// runs even in dry mode (as a count only) and even if the mailer below
+// fails to configure, rather than being blocked by either.
 export async function GET(request: Request) {
   if (!isAuthorizedCronRequest(request)) {
     return new Response(null, { status: 401 })
@@ -225,12 +238,13 @@ export async function GET(request: Request) {
   const supabase = createAdminClient()
 
   if (dry) {
-    const [classesResult, tripsResult, monthlyResult] = await Promise.all([
+    const [classesResult, tripsResult, monthlyResult, recurrenceResult] = await Promise.all([
       supabase.rpc('count_due_class_reminders', { p_hours: REMINDER_HOURS }),
       supabase.rpc('count_due_trip_reminders', { p_hours: REMINDER_HOURS }),
       supabase.rpc('count_due_monthly_session_reminders', { p_hours: MONTHLY_SESSION_REMINDER_HOURS }),
+      supabase.rpc('count_due_monthly_session_recurrences'),
     ])
-    if (classesResult.error || tripsResult.error || monthlyResult.error) {
+    if (classesResult.error || tripsResult.error || monthlyResult.error || recurrenceResult.error) {
       console.error('class-reminders: dry-run count failed.')
       return Response.json({ error: 'count_failed' }, { status: 500 })
     }
@@ -239,15 +253,18 @@ export async function GET(request: Request) {
       classes: { due: (classesResult.data ?? 0) as number },
       trips: { due: (tripsResult.data ?? 0) as number },
       monthlySessions: { due: (monthlyResult.data ?? 0) as number },
+      monthlySessionRecurrence: { due: (recurrenceResult.data ?? 0) as number },
     })
   }
+
+  const monthlySessionRecurrence = await generateMonthlySessionRecurrences(supabase)
 
   let mailer
   try {
     mailer = createMailer()
   } catch {
     console.error('class-reminders: mailer not configured.')
-    return Response.json({ error: 'mailer_not_configured' }, { status: 500 })
+    return Response.json({ error: 'mailer_not_configured', monthlySessionRecurrence }, { status: 500 })
   }
 
   const [classes, trips, monthlySessions] = await Promise.all([
@@ -256,5 +273,5 @@ export async function GET(request: Request) {
     sendMonthlySessionReminders(supabase, mailer),
   ])
 
-  return Response.json({ dry: false, classes, trips, monthlySessions })
+  return Response.json({ dry: false, classes, trips, monthlySessions, monthlySessionRecurrence })
 }
