@@ -25,13 +25,17 @@ export type MonthlySessionFormValues = {
   registrationDeadlineTime: string
   isPublished: boolean
   imageUrl: string
+  // Defaults to true (recurring) for a brand-new session, per how Ahlam
+  // asked for this: every monthly session repeats automatically unless she
+  // explicitly marks it one-time-only.
+  isRecurring: boolean
 }
 
 const emptyValues: MonthlySessionFormValues = {
   id: '', title: '', description: '', startsAtDate: '', startsAtTime: '',
   inPersonLocation: '', zoomLink: '', priceInPerson: '', priceZoom: '',
   inPersonCapacity: '', zoomCapacity: '', registrationDeadlineDate: '',
-  registrationDeadlineTime: '', isPublished: false, imageUrl: '',
+  registrationDeadlineTime: '', isPublished: false, imageUrl: '', isRecurring: true,
 }
 
 export default function MonthlySessionForm({
@@ -95,6 +99,7 @@ export default function MonthlySessionForm({
           registrationDeadlineTime: values.registrationDeadlineTime,
           isPublished: values.isPublished,
           imageUrl,
+          isRecurring: values.isRecurring,
         }),
       })
       const result = await response.json().catch(() => ({}))
@@ -172,6 +177,10 @@ export default function MonthlySessionForm({
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input type="checkbox" checked={values.isPublished} onChange={(e) => set('isPublished', e.target.checked)} />
         منشورة (تظهر للعضوات)
+      </label>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" checked={values.isRecurring} onChange={(e) => set('isRecurring', e.target.checked)} />
+        تتكرر تلقائيًا كل شهر (بعد ما تنتهي، بتتولد جلسة الشهر الجاي بنفس التفاصيل) - ألغي التحديد لجلسة لمرة وحدة فقط
       </label>
 
       <div className="flex gap-2 sm:col-span-2">

@@ -76,6 +76,7 @@ export async function POST(request: Request) {
         : ''
     const isPublished = Boolean(input.isPublished)
     const imageUrl = typeof input.imageUrl === 'string' && input.imageUrl ? input.imageUrl : null
+    const isRecurring = Boolean(input.isRecurring)
 
     const priceInPerson = toNullableNumber(input.priceInPerson)
     const priceZoom = toNullableNumber(input.priceZoom)
@@ -117,6 +118,7 @@ export async function POST(request: Request) {
         : null,
       is_published: isPublished,
       image_url: imageUrl,
+      is_recurring: isRecurring,
     }
 
     const result = id && !isNew
