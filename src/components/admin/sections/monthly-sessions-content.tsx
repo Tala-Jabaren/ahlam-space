@@ -1,10 +1,10 @@
 import Link from 'next/link'
-import { ChevronDown } from 'lucide-react'
 import { getAdminSession } from '@/components/admin/admin-session'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getEmailsByIds } from '@/lib/admin-user-emails'
 import MonthlySessionForm from '@/components/admin/monthly-session-form'
 import NewMonthlySessionForm from '@/components/admin/new-monthly-session-form'
+import MonthlySessionDetailsToggle from '@/components/admin/monthly-session-details-toggle'
 import AdminConfirmMonthlySessionPaymentButton from '@/components/admin/admin-confirm-monthly-session-payment-button'
 import AdminCancelMonthlySessionBookingButton from '@/components/admin/admin-cancel-monthly-session-booking-button'
 import AdminDeleteButton from '@/components/admin/admin-delete-button'
@@ -238,48 +238,52 @@ function SessionCard({
   }
 
   return (
-    <details
+    <article
       id={`session-${session.id}`}
-      open={defaultOpen}
-      className="group min-w-0 scroll-mt-20 rounded-xl border border-[#617A55]/15 bg-white open:shadow-sm"
+      className="min-w-0 scroll-mt-20 rounded-xl border border-[#617A55]/15 bg-white p-4 sm:p-5"
     >
-      <summary className="flex min-h-16 cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-start text-[#25311f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#617A55] sm:p-5 [&::-webkit-details-marker]:hidden">
-        <span className="flex min-w-0 items-center gap-3">
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {session.image_url && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={session.image_url} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" />
           )}
-          <span className="min-w-0">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="block break-words font-serif text-lg sm:text-xl">{session.title}</span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="break-words font-serif text-lg text-[#25311f] sm:text-xl">{session.title}</h3>
               <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${session.is_published ? 'bg-[#D6E2B6]' : 'bg-[#C7D6E8]/60'}`}>
                 {session.is_published ? 'منشورة' : 'غير منشورة'}
               </span>
               {isPast && <span className="inline-flex rounded-full bg-[#C7D6E8]/45 px-2.5 py-0.5 text-xs font-medium">منتهية</span>}
               {session.is_recurring && <span className="inline-flex rounded-full bg-[#C7D6E8]/35 px-2.5 py-0.5 text-xs font-medium">تتكرر شهريًا</span>}
-            </span>
-            <span className="mt-1 block text-sm text-[#617A55]/80">{formatDateTime(session.starts_at)}</span>
-            <span className="mt-1 block text-xs text-[#617A55]/70">
-              حضوري {session.in_person_capacity !== null ? `${session.in_person_booked_count}/${session.in_person_capacity}` : session.in_person_booked_count}
-              {' · '}
-              زوم {session.zoom_capacity !== null ? `${session.zoom_booked_count}/${session.zoom_capacity}` : session.zoom_booked_count}
-              {bookings.length > 0 && ` · ${bookings.length} حجز`}
-            </span>
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2 text-sm text-[#617A55]">
-          <span className="group-open:hidden">تعديل / عرض الحجوزات</span>
-          <span className="hidden group-open:inline">إخفاء</span>
-          <ChevronDown size={18} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-        </span>
-      </summary>
-
-      <div className="min-w-0 space-y-6 border-t border-[#617A55]/10 p-4 sm:p-5">
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h4 className="font-serif text-base text-[#25311f]">تعديل الجلسة</h4>
-            <AdminDeleteButton kind="monthly_session" id={session.id} label={session.title} />
+            </div>
+            <p className="mt-1 text-sm text-[#617A55]/80">{formatDateTime(session.starts_at)}</p>
           </div>
+        </div>
+        <AdminDeleteButton kind="monthly_session" id={session.id} label={session.title} />
+      </header>
+
+      {session.description && (
+        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-[#4f5d49]">{session.description}</p>
+      )}
+
+      <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm text-[#617A55]/85 sm:grid-cols-2">
+        {session.in_person_location && <Info label="المكان (حضوري)" value={session.in_person_location} />}
+        {session.price_in_person !== null && <Info label="سعر الحضور الحضوري" value={`${new Intl.NumberFormat('ar').format(session.price_in_person)} ₪`} />}
+        {session.price_zoom !== null && <Info label="سعر الحضور عبر زوم" value={`${new Intl.NumberFormat('ar').format(session.price_zoom)} ₪`} />}
+        {session.registration_deadline && <Info label="آخر موعد للتسجيل" value={formatDateTime(session.registration_deadline)} />}
+      </dl>
+
+      <p className="mt-3 text-xs text-[#617A55]/70">
+        حضوري {session.in_person_capacity !== null ? `${session.in_person_booked_count}/${session.in_person_capacity}` : session.in_person_booked_count}
+        {' · '}
+        زوم {session.zoom_capacity !== null ? `${session.zoom_booked_count}/${session.zoom_capacity}` : session.zoom_booked_count}
+        {bookings.length > 0 && ` · ${bookings.length} حجز`}
+      </p>
+
+      <MonthlySessionDetailsToggle defaultOpen={defaultOpen}>
+        <div>
+          <h4 className="font-serif text-base text-[#25311f]">تعديل الجلسة</h4>
           <div className="mt-3">
             <MonthlySessionForm initialValues={editInitialValues} />
           </div>
@@ -361,8 +365,8 @@ function SessionCard({
             </div>
           )}
         </div>
-      </div>
-    </details>
+      </MonthlySessionDetailsToggle>
+    </article>
   )
 }
 
